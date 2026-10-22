@@ -8,6 +8,8 @@ large prediction files stay outside the repository.
 
 - `ledger.csv` is one row per completed, failed, or intentionally stopped run.
 - `plan.md` defines the current decision sequence and promotion criteria.
+- `direction.md` captures the strategic rationale behind the run sequence.
+- `templates/experiment.md` is the starting format for each meaningful run.
 - `configs/` holds the human-authored configuration used to launch a run and,
   when practical, a copied resolved configuration from NeuralBench.
 

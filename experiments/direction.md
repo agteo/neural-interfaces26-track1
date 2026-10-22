@@ -1,0 +1,97 @@
+# General experiment direction
+
+This is the high-level strategy for Track 1. It explains *why* experiments
+are ordered as they are. `plan.md` contains the actionable run sequence and
+`ledger.csv` records individual results.
+
+## North star
+
+Given one EEG epoch recorded while a person views an image, predict that
+image's 1,536-dimensional DINOv2 embedding well enough that the true image
+appears in the top five retrieved candidates.
+
+The sealed challenge is not only image decoding. It requires transfer to both
+unseen images and unseen participants, using a 32-channel Emotiv acquisition
+protocol. A useful experiment is one that increases confidence in that kind of
+transfer.
+
+## Direction 1 — establish a reproducible baseline
+
+Start with the smallest complete real-data loop:
+
+```text
+Xu2024Alljoined + EEGNet + one seed
+→ retained checkpoint
+→ submission wrapper reload
+→ one real warm-up upload
+```
+
+This phase is successful when the full pipeline works, even if the score is
+modest. Do not change the model or preprocessing until the checkpoint, metric,
+and submission package are all reproducible.
+
+## Direction 2 — match the sealed setting
+
+Move to `Xu2025Alljoined` / Alljoined-1.6M after the first baseline works.
+It is the closest public match to the sealed cohort: 32 channels, 256 Hz, and
+the same image-viewing acquisition protocol.
+
+The first question is not “what architecture is best?” It is:
+
+> Can the unchanged baseline produce stable results on the matched public
+> dataset across several seeds?
+
+Use seeds 33, 34, and 35 before interpreting a small score difference as an
+improvement.
+
+## Direction 3 — test one source of improvement at a time
+
+Once the matched EEGNet baseline is stable, compare a single controlled change
+against it:
+
+1. A frozen REVE foundation-model probe.
+2. EEGNet regularization or augmentation, such as channel dropout.
+3. Broader permitted public-data pretraining followed by Alljoined fine-tuning.
+4. A small ensemble only if component models make different errors and the
+   combined model stays within the inference budget.
+
+Hold the dataset, split, seed list, metric, and training budget fixed whenever
+possible. A result that changes all of those at once is a new baseline, not a
+useful comparison.
+
+## Direction 4 — validate for the real generalization problem
+
+Prefer full-set, subject-aggregated retrieval results over training loss or
+batch-only metrics. The main internal metric is:
+
+```text
+test/full_retrieval/top5_acc_subject-agg
+```
+
+Warm-up scores are valuable for checking the submission contract, but should
+not become the only model-selection signal because the sealed cohort differs
+in both participants and acquisition hardware.
+
+## Direction 5 — preserve reproducibility from the first real run
+
+Every promoted model must have:
+
+- a retained checkpoint;
+- the exact project and competition-kit commits;
+- a human-authored and resolved configuration;
+- declared datasets and an approximate compute estimate;
+- results across comparable seeds; and
+- a tested submission package.
+
+This is part of competitive quality, not paperwork: top submissions can be
+audited and replayed.
+
+## Current position
+
+Historical evidence: EEGNet runs on `Xu2024Alljoined` completed for seeds 33,
+34, and 35, with subject-aggregated Top-5 scores from about 2.8% to 4.3%.
+Their checkpoints were deleted, so they are references rather than reusable
+models.
+
+Current next experiment: `NB-001`, the same baseline rerun on the GPU machine
+with checkpoint retention and complete logging.
