@@ -167,6 +167,9 @@ def create(args: argparse.Namespace) -> int:
     document = template.replace("EXPERIMENT-ID", args.experiment_id)
     document = document.replace("short descriptive title", args.title)
     document = document.replace("`NB-XXX` or `none`", f"`{args.baseline}`")
+    document = document.replace(
+        "Status: planned | running | completed | rejected", "Status: planned"
+    )
     destination.write_text(document, encoding="utf-8")
 
     row = {field: "pending" for field in LEDGER_FIELDS}
