@@ -1,0 +1,64 @@
+# Track 1 experiment plan
+
+## Operating principle
+
+Optimize for reliable transfer to unseen participants and unseen images, not
+for a single favorable score. Change one meaningful factor at a time and use
+the experiment ledger to decide what to keep.
+
+## Phase 0 — warm-up readiness
+
+**Goal:** submit one real, valid public-data model before the warm-up closes.
+
+1. Set up the GPU environment and run `scripts/check_environment.py --require-cuda`.
+2. Download and prepare `Xu2024Alljoined`.
+3. Run `NB-001`: EEGNet, seed 33, with best-checkpoint retention enabled.
+4. Record its resolved configuration, Git commit, metrics, duration, and
+   checkpoint location in `ledger.csv`.
+5. Package the checkpoint with the Track 1 submission wrapper.
+6. Locally reload and test the package before uploading it to Codabench.
+
+**Exit criterion:** one real checkpoint successfully loads through the
+submission wrapper and one real warm-up submission completes.
+
+## Phase 1 — sealed-proxy baseline
+
+**Goal:** establish a baseline on the public dataset most similar to sealed
+evaluation.
+
+1. Download and prepare `Xu2025Alljoined`.
+2. Run `NB-002`: EEGNet, seed 33, with exactly the same procedure as `NB-001`.
+3. Repeat the better baseline for seeds 34 and 35.
+4. Compare the mean and spread of
+   `test/full_retrieval/top5_acc_subject-agg` across seeds.
+
+**Promotion criterion:** only treat a change as better when it improves the
+mean across comparable seeds or meaningfully improves the held-out setting;
+do not promote a one-seed gain by itself.
+
+## Phase 2 — controlled model comparisons
+
+Run only after Phase 1 has retained checkpoints and repeatable metrics.
+
+| Priority | Comparison | Keep it only if |
+|---|---|---|
+| 1 | EEGNet versus frozen REVE probe | it improves the matched-data mean or adds complementary errors for an ensemble |
+| 2 | EEGNet regularization/augmentation | it improves held-out metrics across more than one seed |
+| 3 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
+| 4 | ensemble of retained models | its inference remains within the one-A100, 60-minute contest limit |
+
+For every comparison, preserve the baseline dataset, split, seed list, and
+metric. Otherwise it is not an interpretable comparison.
+
+## Submission discipline
+
+- Never upload the synthetic debug ZIP.
+- Never use the sealed evaluation split or infer its gallery.
+- Retain the exact checkpoint, configuration, and Git commit used for every
+  uploaded model.
+- Record every external public dataset and an approximate compute estimate.
+- Use warm-up submissions to test integration, not to run random searches.
+
+The final ranking uses sealed submissions. Keep a reproducible package ready
+before the sealed phase, because that phase permits only one submission per
+participant per day.
