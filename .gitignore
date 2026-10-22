@@ -1,0 +1,40 @@
+# Operating-system and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Python environments and caches
+.venv/
+.uv-cache/
+.cache/
+.mplconfig/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Official upstream checkout (clone independently on each machine)
+competition-kit/
+
+# NeuralBench/Exca run stores and machine-specific caches
+neuralbench.main.Experiment.run*/
+data/
+cache/
+checkpoints/
+artifacts/
+
+# Generated competition outputs and submission archives
+outputs/
+submissions/*.zip
+*.ckpt
+*.pt
+*.pth
+*.joblib
+*.parquet
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example

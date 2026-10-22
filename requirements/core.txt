@@ -1,0 +1,12 @@
+# Keep the competition-facing stack aligned with the official 2026 image.
+neuralbench==0.4.0
+benchopt==1.10.0
+exca==0.5.29
+
+# Used directly by the Track 1 benchmark and analysis workflow.
+pandas
+scikit-learn
+pyarrow
+
+# PyTorch is intentionally installed separately. The GPU machine needs a
+# CUDA wheel matching its NVIDIA driver; the Mac uses the normal PyPI wheel.
