@@ -11,22 +11,27 @@ the experiment ledger to decide what to keep.
 **Goal:** submit one real, valid public-data model before the warm-up closes.
 
 1. Set up the GPU environment and run `scripts/check_environment.py --require-cuda`.
-2. Download and prepare `Xu2024Alljoined`.
-3. Run `NB-001`: EEGNet, seed 33, with best-checkpoint retention enabled.
-4. Record its resolved configuration, Git commit, metrics, duration, and
+2. Run `NB-001` on `Xu2024Alljoined` to verify the real-data pipeline and
+   checkpoint retention. This 64-channel run is an internal baseline, not a
+   warm-up-compatible submission.
+3. Download and prepare `Gifford2022Large` / THINGS-EEG2.
+4. Run `NB-004`: EEGNet, seed 33, on the 63-channel warm-up contract with
+   best-checkpoint retention enabled.
+5. Record its resolved configuration, Git commit, metrics, duration, and
    checkpoint location in `ledger.csv`.
-5. Package the checkpoint with the Track 1 submission wrapper.
-6. Locally reload and test the package before uploading it to Codabench.
+6. Package the NB-004 checkpoint with the Track 1 submission wrapper.
+7. Locally reload and test the package before uploading it to Codabench.
 
-**Exit criterion:** one real checkpoint successfully loads through the
-submission wrapper and one real warm-up submission completes.
+**Exit criterion:** the real 63-channel NB-004 checkpoint successfully loads
+through the submission wrapper and one real warm-up submission completes.
 
 ## Phase 1 — sealed-proxy baseline
 
 **Goal:** establish a baseline on the public dataset most similar to sealed
 evaluation.
 
-1. Download and prepare `Xu2025Alljoined`.
+1. Start after the NB-004 warm-up package is validated. Download and prepare
+   `Xu2025Alljoined`.
 2. Run `NB-002`: EEGNet, seed 33, with exactly the same procedure as `NB-001`.
 3. Repeat the better baseline for seeds 34 and 35.
 4. Compare the mean and spread of
