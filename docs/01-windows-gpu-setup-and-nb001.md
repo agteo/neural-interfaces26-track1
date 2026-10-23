@@ -1,4 +1,4 @@
-# Windows GPU setup and NB-001 baseline
+# 01 — Windows GPU setup and NB-001 baseline
 
 This note records how the Windows RTX 4060 Ti machine was prepared, how the
 first reproducible baseline is launched, and how its result should be read.

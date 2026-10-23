@@ -1,4 +1,4 @@
-# How to read NeuralBench training output and experiment results
+# 03 — How to read NeuralBench training output and experiment results
 
 This guide is a practical reference for reading EEG-to-image NeuralBench runs.
 It focuses on the configuration used by NB-004, but the same reasoning applies

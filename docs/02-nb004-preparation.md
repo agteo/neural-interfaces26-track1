@@ -1,4 +1,4 @@
-# NB-004 preparation: from downloaded archives to a submission baseline
+# 02 — NB-004 preparation: from downloaded archives to a submission baseline
 
 This note explains why NB-004 exists, what was done before it, what is happening
 to the THINGS-EEG2 data now, and what remains before we can train and package a
@@ -47,7 +47,7 @@ not a problem. PyTorch sees one CUDA device, so that device is correctly numbere
 zero inside the current environment.
 
 The longer environment setup record is in
-[`docs/windows-gpu-setup-and-nb001.md`](windows-gpu-setup-and-nb001.md).
+[`docs/01-windows-gpu-setup-and-nb001.md`](01-windows-gpu-setup-and-nb001.md).
 
 ### 2. Ran NB-001 as an internal baseline
 
@@ -221,4 +221,4 @@ This separation lets another person understand and reproduce the experiment
 without accidentally committing hundreds of gigabytes of data.
 
 For a field-by-field explanation of the terminal output and final metrics, see
-[`docs/reading-neuralbench-results.md`](reading-neuralbench-results.md).
+[`docs/03-reading-neuralbench-results.md`](03-reading-neuralbench-results.md).
