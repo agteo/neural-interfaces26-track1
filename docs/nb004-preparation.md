@@ -17,9 +17,9 @@ channel, so tools may initially report 64 total channels. NeuralBench separates
 that trigger channel and supplies the model with the intended 63 EEG channels.
 
 Downloading the archives is only the first part of dataset preparation. The EEG
-recordings must also be extracted and converted, the stimulus images must be
-obtained, and NeuralBench must generate the image features used as training
-targets. Only then can NB-004 training begin.
+recordings must also be extracted and converted, the experiment-specific
+stimulus images must be obtained, and NeuralBench must generate the image
+features used as training targets. Only then can NB-004 training begin.
 
 ## What we completed earlier
 
@@ -174,7 +174,9 @@ EEG conversion does not yet make the dataset trainable. The remaining sequence
 is:
 
 1. Verify all 80 FIF timelines: 10 participants × 4 sessions × train/test.
-2. Download and extract the THINGS training and test stimulus images.
+2. Download and extract the public THINGS-EEG2 training and test stimulus
+   bundles from OSF. The licence-gated full THINGS image database is optional
+   for this study because its event records point to these local bundles.
 3. Run NeuralBench's preparation stage to create or cache the DINOv2 image
    embeddings used as regression/contrastive targets.
 4. Run a short NB-004 debug experiment to confirm data loading, 63-channel
@@ -217,3 +219,6 @@ The following remain outside Git because they are large or machine-specific:
 
 This separation lets another person understand and reproduce the experiment
 without accidentally committing hundreds of gigabytes of data.
+
+For a field-by-field explanation of the terminal output and final metrics, see
+[`docs/reading-neuralbench-results.md`](reading-neuralbench-results.md).
