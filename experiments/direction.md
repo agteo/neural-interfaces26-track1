@@ -97,13 +97,14 @@ The reproducible mechanics baseline (`NB-001`) and 63-channel warm-up package
 baseline (`NB-004`) are complete. `NB-004` passed an official local package
 replay.
 
-The first two matched 32-channel baselines are complete. `NB-002` (seed 33)
-reached subject-aggregated Top-5 accuracy of 0.0270000007, and `NB-003` (seed
-34) reached 0.0264999997. Their two-seed mean is 0.02675 and their range is
-0.00050. Both are only modestly above the 250-candidate random reference of
-0.02, so the current decision remains `investigate`, not `promote`.
+The matched 32-channel EEGNet baseline is complete across three predeclared
+seeds. `NB-002`, `NB-003`, and `NB-005` reached subject-aggregated Top-5
+accuracies of 0.0270000007, 0.0264999997, and 0.0302499998. Their mean is
+0.0279166667, sample standard deviation is 0.0020361318, and range is
+0.0037500001. The mean is only modestly above the 250-candidate random
+reference of 0.02.
 
-Current next experiment: `NB-005`, an otherwise identical
-`Xu2025Alljoined`/EEGNet replication with seed 35. Complete it and calculate the
-three-seed mean and spread before judging the matched baseline or starting
-controlled model comparisons.
+Promote this three-seed series as the reproducible comparison baseline, not as
+a final model. The next experiment is intentionally undecided pending review
+of whether to establish a participant-held-out evaluation baseline or begin
+the planned frozen REVE comparison.

@@ -15,7 +15,7 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-002 | Xu2025Alljoined | 33 | completed | 2.7000% | investigate | [Understanding NB-002](07-understanding-nb002-results.md) |
 | NB-003 | Xu2025Alljoined | 34 | completed | 2.6500% | investigate | [Understanding NB-003](09-understanding-nb003-results.md) |
 | NB-004 | Gifford2022Large | 33 | completed | 3.5000% | investigate | [Understanding NB-004](05-understanding-nb004-results.md) |
-| NB-005 | Xu2025Alljoined | 35 | planned | — | pending | Not available until completion |
+| NB-005 | Xu2025Alljoined | 35 | completed | 3.0250% | promote as comparison baseline | [Understanding NB-005](11-understanding-nb005-results.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -43,9 +43,10 @@ landed inside that historical range. It is the reproducible mechanics baseline.
   Its 2.7% subject-aggregated Top-5 is only modestly above the 2.0% random
   reference for its 250-image gallery.
 - NB-003 closely replicated NB-002 at 2.65% subject-aggregated Top-5.
-- NB-005 is the next controlled replication and changes only the random seed
-  from 34 to 35. It is still required before calculating the
-  matched baseline's mean and spread or comparing architectures.
+- NB-005 completed the seed series at 3.025%. Across seeds 33–35, the matched
+  EEGNet baseline mean is 2.7917%, with a sample standard deviation of 0.2036
+  percentage points. This series is now the promoted comparison baseline for
+  controlled changes, not a promoted final model.
 
 ## Sources of truth
 

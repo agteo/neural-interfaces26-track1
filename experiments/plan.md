@@ -34,9 +34,12 @@ evaluation.
    `Xu2025Alljoined`.
 2. `NB-002` completed the EEGNet seed-33 baseline.
 3. `NB-003` completed the identical seed-34 replication.
-4. Run `NB-005`, changing only the seed to 35.
-5. Compare the mean and spread of
-   `test/full_retrieval/top5_acc_subject-agg` across seeds.
+4. `NB-005` completed the identical seed-35 replication.
+5. The resulting `test/full_retrieval/top5_acc_subject-agg` mean is 0.0279166667
+   with sample standard deviation 0.0020361318.
+
+**Phase status:** complete. The next experiment will be chosen after reviewing
+evaluation design and controlled-comparison priorities.
 
 **Promotion criterion:** only treat a change as better when it improves the
 mean across comparable seeds or meaningfully improves the held-out setting;
@@ -44,7 +47,9 @@ do not promote a one-seed gain by itself.
 
 ## Phase 2 — controlled model comparisons
 
-Run only after Phase 1 has retained checkpoints and repeatable metrics.
+Phase 1 now has retained checkpoints and repeatable metrics. Select the first
+Phase 2 experiment after reviewing whether participant-held-out evaluation
+must be established before changing the model.
 
 | Priority | Comparison | Keep it only if |
 |---|---|---|

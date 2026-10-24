@@ -24,9 +24,9 @@ The two primary scores differ by only 0.05 percentage points. Their mean is
 Decision: `investigate`.
 
 NB-003 closely replicated NB-002, which suggests the weak matched-data result
-is not unique to seed 33. It remains premature to promote or reject EEGNet from
-two seeds. NB-005 completes the predeclared seed series with seed 35; after it
-finishes, report the three-seed mean, standard deviation, and range.
+is not unique to seed 33. NB-005 subsequently completed the predeclared series
+with 3.025% subject-aggregated Top-5. The finished three-seed mean is 2.7917%,
+with a sample standard deviation of 0.2036 percentage points.
 
 ## Reproducibility
 

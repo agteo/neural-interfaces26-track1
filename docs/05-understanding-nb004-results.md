@@ -159,9 +159,11 @@ improves and the gain is reasonably stable across those runs.
 ## Recommended next steps
 
 1. Upload the locally validated NB-004 ZIP to the warm-up when ready.
-2. Keep the completed NB-002 seed-33 and NB-003 seed-34 matched-data results.
-3. Run NB-005 to complete the matched-data baseline with seed 35.
-4. Use the three-run mean and spread as the reference for controlled changes.
+2. Keep the completed NB-002, NB-003, and NB-005 matched-data seed series.
+3. Use its 2.7917% mean and 0.2036 percentage-point sample standard deviation
+   as the reference for controlled changes.
+4. Choose the next experiment after deciding whether participant-held-out
+   evaluation should precede the frozen REVE comparison.
 
 Alljoined-1.6M is the higher-priority scientific baseline because its
 32-channel Emotiv setup is the closest public match to the private sealed

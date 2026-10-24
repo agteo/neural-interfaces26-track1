@@ -16,8 +16,8 @@ for a 250-image gallery.
 This is a weak positive result from one seed. It establishes that the matched
 data pipeline works, but it does not establish a stable baseline or justify a
 model promotion. The recorded decision is `investigate`. NB-003 subsequently
-completed the seed-34 replication at 2.65%; NB-005 seed 35 is now the remaining
-run required before model comparisons begin.
+completed the seed-34 replication at 2.65%, and NB-005 completed seed 35 at
+3.025%. The finished three-seed mean is 2.7917%.
 
 ## What was trained
 
@@ -126,9 +126,9 @@ NB-002 does not prove that:
 - seed 33 is representative; or
 - this checkpoint should be promoted as a final submission model.
 
-NB-003 (seed 34) subsequently produced a closely matching 2.65% result. NB-005
-(seed 35) remains required before reporting the final baseline mean, spread, or
-model-selection conclusion.
+NB-003 (seed 34) subsequently produced 2.65%, and NB-005 (seed 35) produced
+3.025%. Together, the three runs define the promoted comparison baseline, not
+a promoted final model.
 
 ## Reproducibility and artifact locations
 
@@ -165,7 +165,8 @@ without separately transferring the checkpoint.
 
 ## Next steps
 
-1. Run NB-005 with seed 35 and otherwise identical settings.
-2. Compute the three-seed mean and spread of subject-aggregated Top-5.
-3. Only then decide whether EEGNet is a useful matched-data baseline and begin
-   the frozen REVE comparison.
+1. Preserve the completed three-seed mean and spread as the matched baseline.
+2. Decide whether to establish participant-held-out evaluation before changing
+   the model.
+3. When the evaluation protocol is fixed, begin the first controlled model
+   comparison, currently expected to be a frozen REVE probe.

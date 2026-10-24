@@ -154,8 +154,10 @@ the held-out evaluation.
 
 ## Suggested first controlled experiments after NB-004
 
-Progress: the unchanged Alljoined-1.6M EEGNet runs for seeds 33 and 34 are
-complete as NB-002 and NB-003. NB-005 seed 35 is the current next experiment.
+Progress: the unchanged Alljoined-1.6M EEGNet runs for seeds 33, 34, and 35 are
+complete as NB-002, NB-003, and NB-005. The three-seed baseline mean is 2.7917%
+subject-aggregated Top-5. The next experiment is intentionally undecided while
+evaluation design and model-comparison priorities are reviewed.
 
 | Priority | Change | Why |
 |---:|---|---|
