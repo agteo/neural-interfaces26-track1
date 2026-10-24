@@ -93,5 +93,15 @@ Historical evidence: EEGNet runs on `Xu2024Alljoined` completed for seeds 33,
 Their checkpoints were deleted, so they are references rather than reusable
 models.
 
-Current next experiment: `NB-001`, the same baseline rerun on the GPU machine
-with checkpoint retention and complete logging.
+The reproducible mechanics baseline (`NB-001`) and 63-channel warm-up package
+baseline (`NB-004`) are complete. `NB-004` passed an official local package
+replay.
+
+The first matched 32-channel baseline (`NB-002`, seed 33) completed with
+subject-aggregated Top-5 accuracy of 0.0270000007. This one-seed result is only
+modestly above the 250-candidate random reference of 0.02, so its decision is
+`investigate`, not `promote`.
+
+Current next experiment: `NB-003`, an otherwise identical
+`Xu2025Alljoined`/EEGNet replication with seed 34. Follow it with seed 35 before
+judging the matched baseline or starting controlled model comparisons.
