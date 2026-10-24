@@ -97,11 +97,13 @@ The reproducible mechanics baseline (`NB-001`) and 63-channel warm-up package
 baseline (`NB-004`) are complete. `NB-004` passed an official local package
 replay.
 
-The first matched 32-channel baseline (`NB-002`, seed 33) completed with
-subject-aggregated Top-5 accuracy of 0.0270000007. This one-seed result is only
-modestly above the 250-candidate random reference of 0.02, so its decision is
-`investigate`, not `promote`.
+The first two matched 32-channel baselines are complete. `NB-002` (seed 33)
+reached subject-aggregated Top-5 accuracy of 0.0270000007, and `NB-003` (seed
+34) reached 0.0264999997. Their two-seed mean is 0.02675 and their range is
+0.00050. Both are only modestly above the 250-candidate random reference of
+0.02, so the current decision remains `investigate`, not `promote`.
 
-Current next experiment: `NB-003`, an otherwise identical
-`Xu2025Alljoined`/EEGNet replication with seed 34. Follow it with seed 35 before
-judging the matched baseline or starting controlled model comparisons.
+Current next experiment: `NB-005`, an otherwise identical
+`Xu2025Alljoined`/EEGNet replication with seed 35. Complete it and calculate the
+three-seed mean and spread before judging the matched baseline or starting
+controlled model comparisons.

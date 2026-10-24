@@ -32,9 +32,10 @@ evaluation.
 
 1. Start after the NB-004 warm-up package is validated. Download and prepare
    `Xu2025Alljoined`.
-2. Run `NB-002`: EEGNet, seed 33, with exactly the same procedure as `NB-001`.
-3. Repeat the better baseline for seeds 34 and 35.
-4. Compare the mean and spread of
+2. `NB-002` completed the EEGNet seed-33 baseline.
+3. `NB-003` completed the identical seed-34 replication.
+4. Run `NB-005`, changing only the seed to 35.
+5. Compare the mean and spread of
    `test/full_retrieval/top5_acc_subject-agg` across seeds.
 
 **Promotion criterion:** only treat a change as better when it improves the

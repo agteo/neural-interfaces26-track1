@@ -154,6 +154,9 @@ the held-out evaluation.
 
 ## Suggested first controlled experiments after NB-004
 
+Progress: the unchanged Alljoined-1.6M EEGNet runs for seeds 33 and 34 are
+complete as NB-002 and NB-003. NB-005 seed 35 is the current next experiment.
+
 | Priority | Change | Why |
 |---:|---|---|
 | 1 | Unchanged EEGNet on Alljoined-1.6M, seed 33 | Establish the closest public sealed proxy |

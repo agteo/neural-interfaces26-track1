@@ -159,10 +159,9 @@ improves and the gain is reasonably stable across those runs.
 ## Recommended next steps
 
 1. Upload the locally validated NB-004 ZIP to the warm-up when ready.
-2. Prepare `Xu2025Alljoined` / Alljoined-1.6M.
-3. Run unchanged EEGNet with seed 33 as NB-002.
-4. Repeat the matched-data baseline with seeds 34 and 35.
-5. Use the three-run mean and spread as the reference for controlled changes.
+2. Keep the completed NB-002 seed-33 and NB-003 seed-34 matched-data results.
+3. Run NB-005 to complete the matched-data baseline with seed 35.
+4. Use the three-run mean and spread as the reference for controlled changes.
 
 Alljoined-1.6M is the higher-priority scientific baseline because its
 32-channel Emotiv setup is the closest public match to the private sealed
