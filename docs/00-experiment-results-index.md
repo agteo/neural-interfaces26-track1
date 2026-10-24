@@ -13,8 +13,9 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | HIST-003 | Xu2024Alljoined | 35 | completed | 4.2969% | historical reference | This page |
 | NB-001 | Xu2024Alljoined | 33 | completed | 3.4505% | investigate | [Understanding NB-001](08-understanding-nb001-results.md) |
 | NB-002 | Xu2025Alljoined | 33 | completed | 2.7000% | investigate | [Understanding NB-002](07-understanding-nb002-results.md) |
-| NB-003 | Xu2025Alljoined | 34 | planned | — | pending | Not available until completion |
+| NB-003 | Xu2025Alljoined | 34 | completed | 2.6500% | investigate | [Understanding NB-003](09-understanding-nb003-results.md) |
 | NB-004 | Gifford2022Large | 33 | completed | 3.5000% | investigate | [Understanding NB-004](05-understanding-nb004-results.md) |
+| NB-005 | Xu2025Alljoined | 35 | planned | — | pending | Not available until completion |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -41,9 +42,9 @@ landed inside that historical range. It is the reproducible mechanics baseline.
 - NB-002 started the higher-priority 32-channel matched-data baseline series.
   Its 2.7% subject-aggregated Top-5 is only modestly above the 2.0% random
   reference for its 250-image gallery.
-- NB-003 is the next controlled replication and changes only the random seed
-  from 33 to 34.
-- A seed-35 Xu2025Alljoined run is still required before calculating the
+- NB-003 closely replicated NB-002 at 2.65% subject-aggregated Top-5.
+- NB-005 is the next controlled replication and changes only the random seed
+  from 34 to 35. It is still required before calculating the
   matched baseline's mean and spread or comparing architectures.
 
 ## Sources of truth
