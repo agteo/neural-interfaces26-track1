@@ -1,0 +1,63 @@
+# Experiment results index
+
+This page is the portable entry point for experiment status and findings. It
+is intended for machines that have the Git repository but not the external
+datasets, NeuralBench caches, checkpoints, or raw job files.
+
+## Current experiment table
+
+| Experiment | Dataset | Seed | Status | Subject-aggregated Top-5 | Decision | Detailed report |
+|---|---|---:|---|---:|---|---|
+| HIST-001 | Xu2024Alljoined | 33 | completed | 2.7995% | historical reference | This page |
+| HIST-002 | Xu2024Alljoined | 34 | completed | 3.7760% | historical reference | This page |
+| HIST-003 | Xu2024Alljoined | 35 | completed | 4.2969% | historical reference | This page |
+| NB-001 | Xu2024Alljoined | 33 | completed | 3.4505% | investigate | [Understanding NB-001](08-understanding-nb001-results.md) |
+| NB-002 | Xu2025Alljoined | 33 | completed | 2.7000% | investigate | [Understanding NB-002](07-understanding-nb002-results.md) |
+| NB-003 | Xu2025Alljoined | 34 | planned | — | pending | Not available until completion |
+| NB-004 | Gifford2022Large | 33 | completed | 3.5000% | investigate | [Understanding NB-004](05-understanding-nb004-results.md) |
+
+The scores across different datasets are not direct model comparisons. Their
+candidate galleries, participants, recording setups, and aggregation behavior
+can differ. Use each dataset's controlled seed series for scientific
+comparisons.
+
+## Historical Xu2024 runs
+
+HIST-001 through HIST-003 were 40-epoch EEGNet runs with seeds 33, 34, and 35.
+Their subject-aggregated Top-5 scores were 2.7995%, 3.7760%, and 4.2969%, with a
+mean of approximately 3.6241%. These runs established a plausible historical
+range but are not reproducible artifacts: their checkpoints were deleted and
+their exact code and NeuralBench versions were not recorded.
+
+NB-001 reran seed 33 under documented conditions, retained its checkpoint, and
+landed inside that historical range. It is the reproducible mechanics baseline.
+
+## Current interpretation
+
+- NB-001 verified reproducible local training and checkpoint retention on
+  Xu2024Alljoined.
+- NB-004 verified the 63-channel warm-up path, including a complete official
+  local package replay on real data.
+- NB-002 started the higher-priority 32-channel matched-data baseline series.
+  Its 2.7% subject-aggregated Top-5 is only modestly above the 2.0% random
+  reference for its 250-image gallery.
+- NB-003 is the next controlled replication and changes only the random seed
+  from 33 to 34.
+- A seed-35 Xu2025Alljoined run is still required before calculating the
+  matched baseline's mean and spread or comparing architectures.
+
+## Sources of truth
+
+Use these repository files at different levels of detail:
+
+- `experiments/ledger.csv`: compact machine-readable run ledger;
+- `experiments/configs/NB-XXX.md`: authoritative experiment record;
+- `docs/*-understanding-nbXXX-results.md`: human-readable interpretation;
+- `experiments/direction.md`: current strategy and next experiment; and
+- `experiments/plan.md`: ordered execution plan.
+
+Large artifacts deliberately remain outside Git. A pull does not include
+datasets, caches, raw logs, resolved configurations saved under the external
+results directory, or retained checkpoints. Every completed reproducible run
+records its external path and checksum so those artifacts can be transferred
+and verified separately when needed.

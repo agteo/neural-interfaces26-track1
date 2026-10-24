@@ -5,6 +5,9 @@ Cross-platform workspace for the EEG-to-image track of the Neural Interfaces
 local computer; NeuralBench cache preparation and model training happen on the
 Windows/NVIDIA GPU computer.
 
+For portable run status, metrics, interpretation, and links to each detailed
+report, start with [`docs/00-experiment-results-index.md`](docs/00-experiment-results-index.md).
+
 Recommended GitHub repository name: **`neural-interfaces26-track1`**.
 
 ## Repository boundaries
