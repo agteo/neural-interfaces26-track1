@@ -7,6 +7,8 @@ Windows/NVIDIA GPU computer.
 
 For portable run status, metrics, interpretation, and links to each detailed
 report, start with [`docs/00-experiment-results-index.md`](docs/00-experiment-results-index.md).
+For the minimum PyTorch knowledge needed to run and debug this project, see
+[`docs/10-pytorch-for-track1.md`](docs/10-pytorch-for-track1.md).
 
 Recommended GitHub repository name: **`neural-interfaces26-track1`**.
 
