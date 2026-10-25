@@ -38,7 +38,9 @@ class TeeStream:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, help="Optional fresh artifact directory; defaults to a UTC timestamp under ../results/NB-006")
-    parser.add_argument("--retry", action="store_true", help="Use NeuralBench retry mode; starts a fresh isolated control, not a checkpoint resume")
+    launch_mode = parser.add_mutually_exclusive_group()
+    launch_mode.add_argument("--retry", action="store_true", help="Use NeuralBench retry mode; starts a fresh isolated control")
+    launch_mode.add_argument("--resume", type=Path, help="Full Lightning checkpoint to continue in a fresh artifact folder")
     parser.add_argument("--check-only", action="store_true")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
@@ -53,6 +55,26 @@ def main():
         sys.stdout = TeeStream(sys.stdout, log)
         sys.stderr = TeeStream(sys.stderr, log)
         print(f"NB-006 artifacts: {args.output}", flush=True)
+    resume_checkpoint = None
+    resume_state = None
+    if args.resume is not None:
+        resume_checkpoint = args.resume.resolve()
+        if not resume_checkpoint.is_file():
+            raise FileNotFoundError(f"Resume checkpoint does not exist: {resume_checkpoint}")
+    if args.check_only:
+        # Deliberately avoid importing Lightning, TorchMetrics and Transformers:
+        # their import graph takes about a minute on this Windows installation.
+        import torch
+        if resume_checkpoint is not None:
+            resume_state = torch.load(resume_checkpoint, map_location="cpu", weights_only=False)
+            required = {"epoch", "global_step", "state_dict", "optimizer_states", "lr_schedulers"}
+            missing = required - set(resume_state)
+            if missing:
+                raise ValueError(f"Not a full resumable Lightning checkpoint; missing: {sorted(missing)}")
+            print(f"Resume checkpoint valid: epoch {resume_state['epoch']}, step {resume_state['global_step']}.")
+        print("Checkpoint preflight passed; no training started.")
+        return
+
     _install_windows_resource_shim()
     import numpy as np
     import torch
@@ -60,6 +82,13 @@ def main():
     from lightning.pytorch.callbacks import Callback, ModelCheckpoint
     from neuralbench.main import Experiment
     from neuralbench.data import Data
+
+    if resume_checkpoint is not None:
+        resume_state = torch.load(resume_checkpoint, map_location="cpu", weights_only=False)
+        required = {"epoch", "global_step", "state_dict", "optimizer_states", "lr_schedulers"}
+        missing = required - set(resume_state)
+        if missing:
+            raise ValueError(f"Not a full resumable Lightning checkpoint; missing: {sorted(missing)}")
 
     original = next((repo.parent / "results/neuralbench.main.Experiment.run,1").glob("*be64beec"))
     config = yaml.safe_load((original / "config.yaml").read_text())
@@ -83,23 +112,6 @@ def main():
     assert experiment.trainer_config.n_epochs == 40
     assert experiment.max_neuro_hours_per_epoch == 1
     assert experiment.trainer_config.monitor == "val/batch_inv_norm_rank_mean"
-    if args.check_only:
-        # Exercise actual directory creation and CSV logging without preparing
-        # data, constructing the model or starting training.
-        with tempfile.TemporaryDirectory(prefix="nb006-path-check-", dir=repo) as tmp:
-            check_folder = Path(tmp) / experiment.infra.uid()
-            check_folder.mkdir(parents=True)
-            logger = experiment.csv_config.build(save_dir=check_folder)
-            logger.log_metrics({"preflight": 1.0}, step=0)
-            logger.save()
-            assert (Path(logger.log_dir) / "metrics.csv").is_file()
-            for name in ["best.ckpt", "last.ckpt"]:
-                (check_folder / name).write_bytes(b"path-check-only")
-        print("NB-006 configuration and artifact/CSV path checks passed; no training started.")
-        print(f"Artifact path: {artifact}")
-        print(f"CSV path length: {len(str(longest.resolve()))} characters")
-        return
-
     args.output.mkdir(parents=True, exist_ok=True)
     marker = args.output / "status.json"
     if marker.exists():
@@ -112,9 +124,23 @@ def main():
         with (args.output / "events.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps({"event": event, "utc": datetime.now(timezone.utc).isoformat(), **extra}) + "\n")
 
+    resume_presentations = 0
+    if resume_state is not None:
+        audit_state = resume_state.get("audit_rng", {})
+        resume_presentations = int(audit_state.get("presentations", 0))
+        resume_info = {
+            "checkpoint": str(resume_checkpoint),
+            "sha256": hashlib.sha256(resume_checkpoint.read_bytes()).hexdigest(),
+            "epoch": resume_state["epoch"],
+            "global_step": resume_state["global_step"],
+            "presentations": resume_presentations,
+        }
+        (args.output / "resume.json").write_text(json.dumps(resume_info, indent=2), encoding="utf-8")
+        append_event("resume_requested", **resume_info)
+
     class Audit(Callback):
-        def __init__(self):
-            self.presentations = 0
+        def __init__(self, presentations=0):
+            self.presentations = presentations
 
         def on_train_epoch_start(self, trainer, module):
             self.epoch_start = time.perf_counter()
@@ -167,7 +193,7 @@ def main():
                 if isinstance(callback, ModelCheckpoint):
                     callback.save_weights_only = False
                     callback.save_last = True
-            trainer.callbacks.insert(0, Audit())
+            trainer.callbacks.insert(0, Audit(resume_presentations))
         return trainer
 
     def fit(self, trainer, train_loader, valid_loader):
@@ -187,9 +213,22 @@ def main():
                 "gallery_sha256": hashlib.sha256(gallery_path.read_bytes()).hexdigest()}
         manifest["train_batch_cap"] = trainer.limit_train_batches
         manifest["expected_updates"] = int(trainer.limit_train_batches) * 40
+        if resume_state is not None:
+            manifest["resume_from_epoch"] = resume_state["epoch"]
+            manifest["resume_from_step"] = resume_state["global_step"]
         (args.output / "split-exposure.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         append_event("fit_start", **manifest)
-        return old_fit(self, trainer, train_loader, valid_loader)
+        if self.validate_before_training and resume_checkpoint is None:
+            trainer.validate(model=self._brain_module, dataloaders=[valid_loader])
+        # Lightning restores model, optimizer, scheduler, loop and callback
+        # state from the full checkpoint. It resumes at the next unfinished
+        # training point rather than re-running the completed epoch.
+        return trainer.fit(
+            model=self._brain_module,
+            train_dataloaders=train_loader,
+            val_dataloaders=valid_loader,
+            ckpt_path=None if resume_checkpoint is None else str(resume_checkpoint),
+        )
 
     Experiment.setup_trainer = setup
     Experiment.fit = fit
@@ -205,7 +244,8 @@ def main():
         for path in (repo / ".venv/Lib/site-packages" / package).rglob("*.py"):
             hashes[str(path.relative_to(repo / ".venv/Lib/site-packages"))] = hashlib.sha256(path.read_bytes()).hexdigest()
     (args.output / "source-hashes.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")
-    write_status("preparing", artifact=str(experiment.infra.uid_folder()))
+    write_status("preparing", artifact=str(experiment.infra.uid_folder()),
+                 resumed_from=None if resume_checkpoint is None else str(resume_checkpoint))
     try:
         result = experiment.run()
         (args.output / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
