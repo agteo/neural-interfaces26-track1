@@ -75,7 +75,9 @@ The next steps are:
 
 After these diagnostics, compare one modeling change at a time:
 
-1. A frozen REVE foundation-model probe.
+1. A frozen REVE foundation-model probe. First run a readiness smoke test,
+   then a five-epoch validation-only gate; only a promising gate reaches a
+   longer confirmation and multi-seed comparison.
 2. EEGNet regularization or augmentation, such as channel dropout.
 3. Broader permitted public-data pretraining followed by Alljoined fine-tuning.
 4. A small ensemble only if component models make different errors and the
@@ -148,7 +150,10 @@ NB-008 passed its validation-only exposure gate at 0.512418, exceeding the
 predeclared 0.508775 threshold. The next experiment is NB-009: a full 40-epoch,
 ten-window-hours-per-epoch, zero-worker seed-33 confirmation. It restores
 full validation every epoch and inspects test only after checkpoint selection.
-Use that confirmation to guide a larger-exposure comparison before REVE.
+Use that confirmation to guide the REVE readiness test and a fairer
+larger-exposure comparison. The agreed plain-language REVE decision path,
+submission constraints, and deferred opportunities are recorded in
+[`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).
 Establish joint participant/image holdout before promoting sealed-transfer
 performance; the existing split shares all 20 participants across partitions.
 See [the audit](audits/matched-baseline-2026-10-25.md).

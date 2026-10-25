@@ -60,10 +60,10 @@ participant/image-held-out evaluation before promoting a transfer model.
 |---|---|---|
 | Prerequisite | NB-006 instrumented control, then seed-33 exposure comparison | curves and actual exposure support an interpretable budget decision |
 | Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
-| 1 | EEGNet versus frozen REVE probe | it improves comparable held-out results across seeds or adds complementary errors for an ensemble |
+| 1 | EEGNet versus frozen REVE probe | it first passes the REVE readiness smoke test and validation-only gate, then improves comparable held-out results across seeds or adds complementary errors for an ensemble |
 | 2 | EEGNet regularization/augmentation | it improves held-out metrics across more than one seed |
 | 3 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
-| 4 | ensemble of retained models | its inference remains within the one-A100, 60-minute contest limit |
+| 4 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |
 
 For every comparison, preserve the baseline dataset, split, seed list, and
 metric. Otherwise it is not an interpretable comparison.
@@ -91,6 +91,11 @@ NB-008 passed its predeclared high-exposure gate (epoch-5 validation rank
 validation every epoch. Do not increase validation batch size or use a
 validation subset until separately calibrated: the validation rank metric is
 batch-based.
+
+After NB-009, start with NB-010's frozen-REVE readiness smoke test. If it is
+safe, use a separate short REVE validation gate before any full REVE run. The
+plain-language rationale and the later LoRA/full-fine-tuning decision ladder
+are in [`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).
 
 ## Submission discipline
 
