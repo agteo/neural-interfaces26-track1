@@ -101,10 +101,14 @@ The matched 32-channel EEGNet baseline is complete across three predeclared
 seeds. `NB-002`, `NB-003`, and `NB-005` reached subject-aggregated Top-5
 accuracies of 0.0270000007, 0.0264999997, and 0.0302499998. Their mean is
 0.0279166667, sample standard deviation is 0.0020361318, and range is
-0.0037500001. The mean is only modestly above the 250-candidate random
-reference of 0.02.
+0.0037500001. The mean is only modestly above the 200-candidate random
+reference of 0.025 (corrected by the 2026-10-25 artifact audit).
 
 Promote this three-seed series as the reproducible comparison baseline, not as
-a final model. The next experiment is intentionally undecided pending review
-of whether to establish a participant-held-out evaluation baseline or begin
-the planned frozen REVE comparison.
+a final model. The next experiment is NB-006: an instrumented seed-33 rerun at the original
+one-hour/40-epoch budget, prepared for manual launch. The audit found only
+0.137 dataset pass equivalents per run and no persisted learning curves.
+Use the logged control to guide a larger-exposure comparison before REVE.
+Establish joint participant/image holdout before promoting sealed-transfer
+performance; the existing split shares all 20 participants across partitions.
+See [the audit](audits/matched-baseline-2026-10-25.md).

@@ -38,8 +38,10 @@ evaluation.
 5. The resulting `test/full_retrieval/top5_acc_subject-agg` mean is 0.0279166667
    with sample standard deviation 0.0020361318.
 
-**Phase status:** complete. The next experiment will be chosen after reviewing
-evaluation design and controlled-comparison priorities.
+**Phase status:** complete as a low-exposure, seen-participant reference.
+Next: manually launch the instrumented seed-33 control, NB-006. Inspect its
+curves before a 10-hour-per-epoch budget comparison. Both require explicit
+exposure accounting; see the 2026-10-25 audit.
 
 **Promotion criterion:** only treat a change as better when it improves the
 mean across comparable seeds or meaningfully improves the held-out setting;
@@ -47,9 +49,10 @@ do not promote a one-seed gain by itself.
 
 ## Phase 2 — controlled model comparisons
 
-Phase 1 now has retained checkpoints and repeatable metrics. Select the first
-Phase 2 experiment after reviewing whether participant-held-out evaluation
-must be established before changing the model.
+Phase 1 has retained checkpoints and repeatable metrics, but only 0.137
+dataset passes per run and no persisted curves. Complete NB-006 and the
+exposure diagnostic before architecture comparisons. Establish joint
+participant/image-held-out evaluation before promoting a transfer model.
 
 | Priority | Comparison | Keep it only if |
 |---|---|---|

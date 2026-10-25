@@ -1,0 +1,218 @@
+{
+  "runs": [
+    {
+      "experiment": "NB-002",
+      "artifact": "C:\\Users\\alext\\Documents\\BCI\\results\\neuralbench.main.Experiment.run,1\\seed=33,task_name=image,max_neuro_hours_per_epoch=1,brain_model_output_size=1536,brain_model_config.name=EEGNet,delete_checkpoin...804-be64beec",
+      "status": "success",
+      "epoch": 39,
+      "global_step": 2280,
+      "checkpoint_keys": [
+        "epoch",
+        "global_step",
+        "pytorch-lightning_version",
+        "state_dict",
+        "loops"
+      ],
+      "sha256": "c96240f7a6fd48ab58687755e51350f5b8b6f7894dd04088c05b225229c2d4c5",
+      "train_batches": 57,
+      "validation_batches": 4227,
+      "metrics": {
+        "test/loss": 4.15962553024292,
+        "test/full_retrieval/inv_norm_rank_median": 0.5125628113746643,
+        "test/full_retrieval/inv_norm_rank_median_instance-agg": 0.5276381969451904,
+        "test/full_retrieval/inv_norm_rank_median_subject-agg": 0.5276381969451904,
+        "test/full_retrieval/inv_norm_rank_mean": 0.5071898698806763,
+        "test/full_retrieval/inv_norm_rank_mean_instance-agg": 0.5275124907493591,
+        "test/full_retrieval/inv_norm_rank_mean_subject-agg": 0.5209710597991943,
+        "test/full_retrieval/top5_acc": 0.02642972208559513,
+        "test/full_retrieval/top5_acc_instance-agg": 0.029999999329447746,
+        "test/full_retrieval/top5_acc_subject-agg": 0.027000000700354576,
+        "test/full_retrieval/top1_acc_subject-agg": 0.006000000052154064,
+        "test/full_retrieval/inv_norm_rank_median_size=250": 0.5125628113746643,
+        "test/full_retrieval/inv_norm_rank_median_instance-agg_size=250": 0.5276381969451904,
+        "test/full_retrieval/inv_norm_rank_median_subject-agg_size=250": 0.5276381969451904,
+        "test/full_retrieval/inv_norm_rank_mean_size=250": 0.5071898698806763,
+        "test/full_retrieval/inv_norm_rank_mean_instance-agg_size=250": 0.5275124907493591,
+        "test/full_retrieval/inv_norm_rank_mean_subject-agg_size=250": 0.5209710597991943,
+        "test/full_retrieval/top5_acc_size=250": 0.02642972208559513,
+        "test/full_retrieval/top5_acc_instance-agg_size=250": 0.029999999329447746,
+        "test/full_retrieval/top5_acc_subject-agg_size=250": 0.027000000700354576,
+        "test/full_retrieval/top1_acc_subject-agg_size=250": 0.006000000052154064,
+        "test/batch_inv_norm_rank_median": 0.5079364776611328,
+        "test/batch_inv_norm_rank_mean": 0.5071935653686523,
+        "test/batch_top5_acc": 0.08226177096366882,
+        "test/batch_pearson_corr": 0.00037763637374155223,
+        "n_total_params": 76880,
+        "n_trainable_params": 76880,
+        "training_time_s": 9555.7406115,
+        "peak_gpu_memory_mb": 4380.32421875,
+        "peak_cpu_memory_mb": 8967.89453125
+      }
+    },
+    {
+      "experiment": "NB-003",
+      "artifact": "C:\\Users\\alext\\Documents\\BCI\\results\\neuralbench.main.Experiment.run,1\\seed=34,task_name=image,max_neuro_hours_per_epoch=1,brain_model_output_size=1536,brain_model_config.name=EEGNet,delete_checkpoin...804-d6370101",
+      "status": "success",
+      "epoch": 39,
+      "global_step": 2280,
+      "checkpoint_keys": [
+        "epoch",
+        "global_step",
+        "pytorch-lightning_version",
+        "state_dict",
+        "loops"
+      ],
+      "sha256": "cd59389c5ea3e41ba41924a2f7f7f6ee184b50482583da34ca0de9717ceafafa",
+      "train_batches": 57,
+      "validation_batches": 4227,
+      "metrics": {
+        "test/loss": 4.160545825958252,
+        "test/full_retrieval/inv_norm_rank_median": 0.5075377225875854,
+        "test/full_retrieval/inv_norm_rank_median_instance-agg": 0.5075377225875854,
+        "test/full_retrieval/inv_norm_rank_median_subject-agg": 0.5125628113746643,
+        "test/full_retrieval/inv_norm_rank_mean": 0.5038475394248962,
+        "test/full_retrieval/inv_norm_rank_mean_instance-agg": 0.5130401849746704,
+        "test/full_retrieval/inv_norm_rank_mean_subject-agg": 0.5104886889457703,
+        "test/full_retrieval/top5_acc": 0.02607818879187107,
+        "test/full_retrieval/top5_acc_instance-agg": 0.019999999552965164,
+        "test/full_retrieval/top5_acc_subject-agg": 0.026499999687075615,
+        "test/full_retrieval/top1_acc_subject-agg": 0.004749999847263098,
+        "test/full_retrieval/inv_norm_rank_median_size=250": 0.5075377225875854,
+        "test/full_retrieval/inv_norm_rank_median_instance-agg_size=250": 0.5075377225875854,
+        "test/full_retrieval/inv_norm_rank_median_subject-agg_size=250": 0.5125628113746643,
+        "test/full_retrieval/inv_norm_rank_mean_size=250": 0.5038475394248962,
+        "test/full_retrieval/inv_norm_rank_mean_instance-agg_size=250": 0.5130401849746704,
+        "test/full_retrieval/inv_norm_rank_mean_subject-agg_size=250": 0.5104886889457703,
+        "test/full_retrieval/top5_acc_size=250": 0.02607818879187107,
+        "test/full_retrieval/top5_acc_instance-agg_size=250": 0.019999999552965164,
+        "test/full_retrieval/top5_acc_subject-agg_size=250": 0.026499999687075615,
+        "test/full_retrieval/top1_acc_subject-agg_size=250": 0.004749999847263098,
+        "test/batch_inv_norm_rank_median": 0.5079364776611328,
+        "test/batch_inv_norm_rank_mean": 0.5038951635360718,
+        "test/batch_top5_acc": 0.0803067535161972,
+        "test/batch_pearson_corr": 0.0002499264955986291,
+        "n_total_params": 76880,
+        "n_trainable_params": 76880,
+        "training_time_s": 9394.472561900002,
+        "peak_gpu_memory_mb": 44.96923828125,
+        "peak_cpu_memory_mb": 8520.87890625
+      }
+    },
+    {
+      "experiment": "NB-005",
+      "artifact": "C:\\Users\\alext\\Documents\\BCI\\results\\neuralbench.main.Experiment.run,1\\seed=35,task_name=image,max_neuro_hours_per_epoch=1,brain_model_output_size=1536,brain_model_config.name=EEGNet,delete_checkpoin...804-64887def",
+      "status": "success",
+      "epoch": 39,
+      "global_step": 2280,
+      "checkpoint_keys": [
+        "epoch",
+        "global_step",
+        "pytorch-lightning_version",
+        "state_dict",
+        "loops"
+      ],
+      "sha256": "69ce92450fdfa3ef117a7c62b99c5c953cf78e451e77423042f8491924443341",
+      "train_batches": 57,
+      "validation_batches": 4227,
+      "metrics": {
+        "test/loss": 4.1604132652282715,
+        "test/full_retrieval/inv_norm_rank_median": 0.5075377225875854,
+        "test/full_retrieval/inv_norm_rank_median_instance-agg": 0.552763819694519,
+        "test/full_retrieval/inv_norm_rank_median_subject-agg": 0.5276381969451904,
+        "test/full_retrieval/inv_norm_rank_mean": 0.5064363479614258,
+        "test/full_retrieval/inv_norm_rank_mean_instance-agg": 0.5303015112876892,
+        "test/full_retrieval/inv_norm_rank_mean_subject-agg": 0.519930899143219,
+        "test/full_retrieval/top5_acc": 0.026247788220643997,
+        "test/full_retrieval/top5_acc_instance-agg": 0.029999999329447746,
+        "test/full_retrieval/top5_acc_subject-agg": 0.030249999836087227,
+        "test/full_retrieval/top1_acc_subject-agg": 0.0042500002309679985,
+        "test/full_retrieval/inv_norm_rank_median_size=250": 0.5075377225875854,
+        "test/full_retrieval/inv_norm_rank_median_instance-agg_size=250": 0.552763819694519,
+        "test/full_retrieval/inv_norm_rank_median_subject-agg_size=250": 0.5276381969451904,
+        "test/full_retrieval/inv_norm_rank_mean_size=250": 0.5064363479614258,
+        "test/full_retrieval/inv_norm_rank_mean_instance-agg_size=250": 0.5303015112876892,
+        "test/full_retrieval/inv_norm_rank_mean_subject-agg_size=250": 0.519930899143219,
+        "test/full_retrieval/top5_acc_size=250": 0.026247788220643997,
+        "test/full_retrieval/top5_acc_instance-agg_size=250": 0.029999999329447746,
+        "test/full_retrieval/top5_acc_subject-agg_size=250": 0.030249999836087227,
+        "test/full_retrieval/top1_acc_subject-agg_size=250": 0.0042500002309679985,
+        "test/batch_inv_norm_rank_median": 0.5079364776611328,
+        "test/batch_inv_norm_rank_mean": 0.5065388083457947,
+        "test/batch_top5_acc": 0.08107766509056091,
+        "test/batch_pearson_corr": 0.00027932270313613117,
+        "n_total_params": 76880,
+        "n_trainable_params": 76880,
+        "training_time_s": 10028.6950039,
+        "peak_gpu_memory_mb": 44.96923828125,
+        "peak_cpu_memory_mb": 7811.5078125
+      }
+    }
+  ],
+  "config_differences": {
+    "NB-003": {
+      "seed": [
+        33,
+        34
+      ],
+      "data.seed": [
+        33,
+        34
+      ]
+    },
+    "NB-005": {
+      "seed": [
+        33,
+        35
+      ],
+      "data.seed": [
+        33,
+        35
+      ]
+    }
+  },
+  "metadata_source": "C:\\Users\\alext\\Documents\\BCI\\cache\\name=Xu2025Alljoined-b7782d64\\cache\\data\\__exca_no_input__-3a94afcb.parquet",
+  "metadata_sha256": "f86e327f8509b6b8e1cdded7c1750eb774e80a684def0a0a16648eaa9db51591",
+  "split_counts": {
+    "test": {
+      "events": 324294,
+      "subjects": 20,
+      "timelines": 320,
+      "images": 200
+    },
+    "train": {
+      "events": 1065150,
+      "subjects": 20,
+      "timelines": 957,
+      "images": 16540
+    },
+    "val": {
+      "events": 270466,
+      "subjects": 20,
+      "timelines": 243,
+      "images": 16540
+    }
+  },
+  "overlaps": {
+    "train/val": {
+      "subject": 20,
+      "timeline": 0,
+      "filepath": 16540
+    },
+    "train/test": {
+      "subject": 20,
+      "timeline": 0,
+      "filepath": 0
+    },
+    "val/test": {
+      "subject": 20,
+      "timeline": 0,
+      "filepath": 0
+    }
+  },
+  "exposure": {
+    "presentations": 145920,
+    "dataset_pass_equivalents": 0.13699478946627236,
+    "expected_unique_fraction": 0.1282302352082041
+  },
+  "caveat": "Split counts reconstructed from cached source metadata and installed split implementation; not a saved run-time segment manifest."
+}
