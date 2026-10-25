@@ -56,7 +56,9 @@ participant/image-held-out evaluation before promoting a transfer model.
 
 | Priority | Comparison | Keep it only if |
 |---|---|---|
-| 1 | EEGNet versus frozen REVE probe | it improves the matched-data mean or adds complementary errors for an ensemble |
+| Prerequisite | NB-006 instrumented control, then seed-33 exposure comparison | curves and actual exposure support an interpretable budget decision |
+| Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
+| 1 | EEGNet versus frozen REVE probe | it improves comparable held-out results across seeds or adds complementary errors for an ensemble |
 | 2 | EEGNet regularization/augmentation | it improves held-out metrics across more than one seed |
 | 3 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
 | 4 | ensemble of retained models | its inference remains within the one-A100, 60-minute contest limit |

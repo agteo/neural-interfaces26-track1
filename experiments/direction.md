@@ -46,8 +46,28 @@ improvement.
 
 ## Direction 3 — test one source of improvement at a time
 
-Once the matched EEGNet baseline is stable, compare a single controlled change
-against it:
+Before changing architecture, establish whether the current EEGNet budget is
+adequate. The matched three-seed series used only 0.137 dataset pass equivalents
+per run, and its learning curves were not retained. Similar endpoint scores
+across seeds do not establish convergence.
+
+The next steps are:
+
+1. Complete `NB-006`, an instrumented seed-33 control at the original
+   one-window-hour-per-epoch, 40-epoch budget. Retain train/validation curves,
+   learning rates, actual exposure, split manifests and full best/last checkpoints.
+2. Use that control to guide a seed-33 comparison at ten window-hours per epoch,
+   retaining 40 epochs and the other training settings. If completed, this is
+   approximately 1.35 dataset passes. Declare the proportionally stretched
+   OneCycle schedule as part of the budget change. Use validation evidence for
+   decisions; do not select budgets or checkpoints on test scores.
+3. If curves remain flat, check learning mechanics and target alignment before
+   spending on another architecture. Replicate promising settings on seeds 34
+   and 35; a single-seed diagnostic remains `investigate`.
+4. Establish a fresh EEGNet baseline with joint participant/image holdout before
+   the REVE comparison or any claim about sealed transfer.
+
+After these diagnostics, compare one modeling change at a time:
 
 1. A frozen REVE foundation-model probe.
 2. EEGNet regularization or augmentation, such as channel dropout.
@@ -72,6 +92,14 @@ Warm-up scores are valuable for checking the submission contract, but should
 not become the only model-selection signal because the sealed cohort differs
 in both participants and acquisition hardware.
 
+The existing matched-data split shares all 20 participants across train,
+validation and test. Validation also shares the training images. Subject
+aggregation averages repetitions; it does not imply participant holdout.
+The new transfer protocol must predeclare disjoint participant groups and
+separate validation/test image sets, persist their manifests, and use
+full-gallery validation metrics for selection. Models trained on all 20
+participants cannot serve as unseen-participant baselines.
+
 ## Direction 5 — preserve reproducibility from the first real run
 
 Every promoted model must have:
@@ -79,6 +107,8 @@ Every promoted model must have:
 - a retained checkpoint;
 - the exact project and competition-kit commits;
 - a human-authored and resolved configuration;
+- persisted learning curves, actual optimizer updates and training exposure;
+- exact split/gallery manifests and installed package/source provenance;
 - declared datasets and an approximate compute estimate;
 - results across comparable seeds; and
 - a tested submission package.
@@ -104,11 +134,17 @@ accuracies of 0.0270000007, 0.0264999997, and 0.0302499998. Their mean is
 0.0037500001. The mean is only modestly above the 200-candidate random
 reference of 0.025 (corrected by the 2026-10-25 artifact audit).
 
-Promote this three-seed series as the reproducible comparison baseline, not as
-a final model. The next experiment is NB-006: an instrumented seed-33 rerun at the original
-one-hour/40-epoch budget, prepared for manual launch. The audit found only
+Retain this three-seed series as a low-exposure, seen-participant comparison
+reference. The next experiment is NB-006: an instrumented seed-33 rerun at the
+original one-hour/40-epoch budget, with launch controlled by the user. The audit found only
 0.137 dataset pass equivalents per run and no persisted learning curves.
 Use the logged control to guide a larger-exposure comparison before REVE.
 Establish joint participant/image holdout before promoting sealed-transfer
 performance; the existing split shares all 20 participants across partitions.
 See [the audit](audits/matched-baseline-2026-10-25.md).
+
+NB-006 launch preparation exposed a Windows path-length failure before training.
+The launcher now uses compact artifact paths and direct Python logging; its
+configuration and artifact-path preflight passed. This is a launch fix, not an
+experimental result. The run record remains the source for its eventual status
+and metrics; no larger-budget run is queued automatically.
