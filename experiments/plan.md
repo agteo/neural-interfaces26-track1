@@ -39,9 +39,11 @@ evaluation.
    with sample standard deviation 0.0020361318.
 
 **Phase status:** complete as a low-exposure, seen-participant reference.
-Next: manually launch the instrumented seed-33 control, NB-006. Inspect its
-curves before a 10-hour-per-epoch budget comparison. Both require explicit
-exposure accounting; see the 2026-10-25 audit.
+NB-006 completed the instrumented seed-33 control; NB-007 rejected four-worker
+loading on this low-RAM laptop because it was approximately 46% slower
+end-to-end. Before spending on a ten-hour-per-epoch comparison, use the
+low-RAM screening protocol below. Both screening and confirmation runs require
+explicit exposure accounting; see the 2026-10-25 audit.
 
 **Promotion criterion:** only treat a change as better when it improves the
 mean across comparable seeds or meaningfully improves the held-out setting;
@@ -65,6 +67,30 @@ participant/image-held-out evaluation before promoting a transfer model.
 
 For every comparison, preserve the baseline dataset, split, seed list, and
 metric. Otherwise it is not an interpretable comparison.
+
+## Low-RAM iteration protocol
+
+The local machine cannot safely use NeuralBench's cluster-oriented worker
+configuration. Test ideas quickly without letting a faster but weaker proxy
+choose a submission candidate.
+
+1. **Smoke test:** use the official in-process debug profile (two epochs, five
+   batches) to catch configuration, data-shape, GPU and packaging failures.
+2. **Single-seed screen:** use seed 33, the cached Xu2025Alljoined split,
+   `num_workers=0`, batch 64, and the same one-window-hour epoch cap. Run the
+   full validation set only every 2--3 epochs; do not use test metrics to select
+   a configuration. This is for rejecting weak ideas cheaply, not promotion.
+3. **Confirmation:** for a screen that improves the validation proxy, repeat
+   the same candidate with full validation every epoch and the original batch
+   size before comparing test metrics. Then replicate on seeds 34 and 35 before
+   promoting a modeling change.
+
+The next execution-method control should isolate validation cadence with the
+NB-006 model/data settings and `num_workers=0`. It must confirm that less
+frequent validation reduces wall time without materially changing the selected
+epoch before the screening protocol is used for architecture or exposure
+decisions. Do not increase validation batch size or use a validation subset
+until separately calibrated: the validation rank metric is batch-based.
 
 ## Submission discipline
 

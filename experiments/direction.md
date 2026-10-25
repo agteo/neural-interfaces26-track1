@@ -53,18 +53,25 @@ across seeds do not establish convergence.
 
 The next steps are:
 
-1. Complete `NB-006`, an instrumented seed-33 control at the original
-   one-window-hour-per-epoch, 40-epoch budget. Retain train/validation curves,
-   learning rates, actual exposure, split manifests and full best/last checkpoints.
-2. Use that control to guide a seed-33 comparison at ten window-hours per epoch,
-   retaining 40 epochs and the other training settings. If completed, this is
-   approximately 1.35 dataset passes. Declare the proportionally stretched
-   OneCycle schedule as part of the budget change. Use validation evidence for
-   decisions; do not select budgets or checkpoints on test scores.
-3. If curves remain flat, check learning mechanics and target alignment before
+1. `NB-006` completed the instrumented seed-33 one-window-hour control. `NB-007`
+   rejected four-worker loading on the low-RAM laptop: it was stable but slower
+   end-to-end. Use `num_workers=0` for local comparison-grade work.
+2. Run `NB-008`, a seed-33 five-epoch, ten-window-hours-per-epoch exposure
+   gate. Keep the data, model, batch size and split fixed; validate the complete
+   validation set at epochs 3 and 5, and do not run the test phase. Continue to
+   the full 40-epoch exposure comparison only if the final validation proxy
+   exceeds NB-006's best observed value (0.508775). Otherwise reject the larger
+   budget before spending on it.
+3. A passed gate earns a 40-epoch seed-33 confirmation with full validation at
+   every epoch, then seeds 34 and 35. Only those confirmation runs may inspect
+   test metrics. Declare the proportionally stretched OneCycle schedule as part
+   of the budget change.
+4. For future model ideas, use the same two-stage approach: a short low-RAM
+   screen followed by a full-validation confirmation before multi-seed work.
+5. If curves remain flat, check learning mechanics and target alignment before
    spending on another architecture. Replicate promising settings on seeds 34
    and 35; a single-seed diagnostic remains `investigate`.
-4. Establish a fresh EEGNet baseline with joint participant/image holdout before
+6. Establish a fresh EEGNet baseline with joint participant/image holdout before
    the REVE comparison or any claim about sealed transfer.
 
 After these diagnostics, compare one modeling change at a time:
@@ -135,16 +142,18 @@ accuracies of 0.0270000007, 0.0264999997, and 0.0302499998. Their mean is
 reference of 0.025 (corrected by the 2026-10-25 artifact audit).
 
 Retain this three-seed series as a low-exposure, seen-participant comparison
-reference. The next experiment is NB-006: an instrumented seed-33 rerun at the
-original one-hour/40-epoch budget, with launch controlled by the user. The audit found only
-0.137 dataset pass equivalents per run and no persisted learning curves.
-Use the logged control to guide a larger-exposure comparison before REVE.
+reference. NB-006 completed its instrumented seed-33 control: its curves show a
+modest validation-rank rise to 0.508775, at 2,280 updates and 0.137 dataset-pass
+equivalents. NB-007 rejected multi-worker loading under the available CPU RAM.
+The next experiment is NB-008: a five-epoch, ten-window-hours-per-epoch,
+zero-worker exposure gate on seed 33. It uses validation only; a full 40-epoch
+run is conditional on exceeding the NB-006 validation proxy. Use the logged
+control to guide a larger-exposure comparison before REVE.
 Establish joint participant/image holdout before promoting sealed-transfer
 performance; the existing split shares all 20 participants across partitions.
 See [the audit](audits/matched-baseline-2026-10-25.md).
 
-NB-006 launch preparation exposed a Windows path-length failure before training.
-The launcher now uses compact artifact paths and direct Python logging; its
-configuration and artifact-path preflight passed. This is a launch fix, not an
-experimental result. The run record remains the source for its eventual status
-and metrics; no larger-budget run is queued automatically.
+NB-006 launch preparation exposed a Windows path-length failure before training,
+subsequently corrected with compact artifact paths and direct Python logging.
+Its record remains the detailed source for its completed metrics and resume
+provenance.

@@ -59,10 +59,10 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\bootstrap-gpu.ps1
 .\.venv\Scripts\Activate.ps1
 ```
-Run the planned NB-007 throughput probe with:
+Run the planned NB-008 exposure gate with:
 
 ```powershell
-python scripts\run_nb007.py
+python scripts\run_nb008.py
 ```
 
 The script checks `nvidia-smi`, installs Python 3.12, asks `uv` to select a

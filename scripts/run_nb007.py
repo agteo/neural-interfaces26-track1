@@ -32,7 +32,9 @@ def main() -> None:
     import torch
     import yaml
     from lightning.pytorch.callbacks import Callback, ModelCheckpoint
+    from neuralbench.data import Data
     from neuralbench.main import Experiment
+    from torch.utils.data import DataLoader
 
     # This is deliberately a distinct execution setting from NB-006.  It allows
     # TF32 Tensor Core matmuls while preserving float32 model inputs/weights.
@@ -76,7 +78,7 @@ def main() -> None:
         def on_train_epoch_start(self, trainer, module):
             self.train_start = time.perf_counter()
 
-        def on_train_epoch_end(self, trainer, module):
+        def on_validation_start(self, trainer, module):
             elapsed = time.perf_counter() - self.train_start
             batches = int(trainer.num_training_batches)
             events.append({"phase": "train", "epoch": trainer.current_epoch, "batches": batches,
@@ -94,6 +96,26 @@ def main() -> None:
 
     old_setup = Experiment.setup_trainer
     old_test = Experiment._test
+    old_prepare = Data.prepare
+
+    def prepare(self):
+        loaders = old_prepare(self)
+        # On Windows, each spawned worker receives a serialized copy of this
+        # large cached dataset.  Keeping the four training workers alive while
+        # also spawning four validation workers exhausts RAM.  The probe is
+        # specifically about training-feed throughput, so validate in-process.
+        val = loaders["val"]
+        loaders["val"] = DataLoader(
+            val.dataset,
+            collate_fn=val.collate_fn,
+            batch_size=val.batch_size,
+            shuffle=False,
+            num_workers=0,
+            drop_last=False,
+            pin_memory=True,
+            generator=val.generator,
+        )
+        return loaders
 
     def setup(self, is_test=False, limit_train_batches=None):
         trainer = old_setup(self, is_test=is_test, limit_train_batches=limit_train_batches)
@@ -110,11 +132,13 @@ def main() -> None:
 
     Experiment.setup_trainer = setup
     Experiment._test = skip_test
+    Data.prepare = prepare
     try:
         result = experiment.run()
         (args.output / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     finally:
         Experiment._test = old_test
+        Data.prepare = old_prepare
 
 
 if __name__ == "__main__":
