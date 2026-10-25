@@ -59,6 +59,18 @@ raw logs and large artifacts outside Git.
    promotes a new approach, rejects a major approach, or changes the next
    experiment. Do not rewrite strategy for routine outcomes.
 
+## Next-experiment readiness
+
+When the user and experiment record align on a concrete next experiment,
+prepare its runnable launcher in the same turn unless the user explicitly asks
+for planning only. The launcher must encode the record's fixed setup, create a
+fresh external artifact directory, preserve the intended checkpoint/metric
+policy, and provide a no-training preflight where practical. Validate its
+syntax and preflight before handoff. Do not start the experiment; the user owns
+manual launch. Keep launchers distinct when their scientific or selection
+policies differ rather than silently repurposing an earlier experiment's
+script.
+
 For a one-seed score, normally choose `investigate`, not `promote`, unless the
 run only verifies mechanics. Promotion of a modeling change generally requires
 comparable multi-seed or held-out-setting evidence.
