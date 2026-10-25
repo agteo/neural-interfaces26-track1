@@ -16,6 +16,11 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-003 | Xu2025Alljoined | 34 | completed | 2.6500% | investigate | [Understanding NB-003](09-understanding-nb003-results.md) |
 | NB-004 | Gifford2022Large | 33 | completed | 3.5000% | investigate | [Understanding NB-004](05-understanding-nb004-results.md) |
 | NB-005 | Xu2025Alljoined | 35 | completed | 3.0250% | promote as comparison baseline | [Understanding NB-005](11-understanding-nb005-results.md) |
+| NB-006 | Xu2025Alljoined | 33 | completed | 3.1250% | investigate | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
+| NB-007 | Xu2025Alljoined | 33 | completed | not a score run | reject worker profile | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
+| NB-008 | Xu2025Alljoined | 33 | completed | validation-only gate | investigate (passed) | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
+| NB-009 | Xu2025Alljoined | 33 | in progress | pending | investigate | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
+| NB-010 | Xu2025Alljoined debug | 33 | planned | readiness only | investigate | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -47,6 +52,9 @@ landed inside that historical range. It is the reproducible mechanics baseline.
   EEGNet baseline mean is 2.7917%, with a sample standard deviation of 0.2036
   percentage points. This series is now the promoted comparison baseline for
   controlled changes, not a promoted final model.
+
+The post-NB-005 findings and next steps are collected in
+[Post-NB-005 findings and next steps](12-post-nb005-findings-and-next-steps.md).
 
 ## Sources of truth
 
