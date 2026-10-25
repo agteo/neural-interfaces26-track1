@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import sys
@@ -35,7 +36,7 @@ def main() -> None:
 
     _install_windows_resource_shim()
     import yaml
-    from lightning.pytorch.callbacks import Callback, ModelCheckpoint
+    from lightning.pytorch.callbacks import ModelCheckpoint
     from neuralbench.main import Experiment
 
     source = next((repo.parent / "results/neuralbench.main.Experiment.run,1").glob("*be64beec"))
@@ -73,25 +74,24 @@ def main() -> None:
     }
     (args.output / "design.json").write_text(json.dumps(design, indent=2), encoding="utf-8")
 
-    validations: list[dict[str, float | int]] = []
-
-    class GateAudit(Callback):
-        def on_validation_epoch_end(self, trainer, module):
-            metric = trainer.callback_metrics.get("val/batch_inv_norm_rank_mean")
-            loss = trainer.callback_metrics.get("val/loss")
-            if metric is None:
-                return
-            record = {
-                "epoch": int(trainer.current_epoch) + 1,
-                "global_step": int(trainer.global_step),
-                "val_batch_inv_norm_rank_mean": float(metric.item()),
-                "val_loss": None if loss is None else float(loss.item()),
-            }
-            validations.append(record)
-            (args.output / "validation-gate.json").write_text(
-                json.dumps({"threshold": GATE_THRESHOLD, "validations": validations}, indent=2),
-                encoding="utf-8",
-            )
+    def read_validations() -> list[dict[str, float | int | None]]:
+        """Use the persisted CSV, not callback object state, as gate evidence."""
+        metrics_path = next((args.output / "runs").glob("*/curves/version_0/metrics.csv"))
+        with metrics_path.open(newline="", encoding="utf-8") as handle:
+            rows = csv.DictReader(handle)
+            validations = [
+                {
+                    "epoch": int(row["epoch"]) + 1,
+                    "global_step": int(row["step"]),
+                    "val_batch_inv_norm_rank_mean": float(row["val/batch_inv_norm_rank_mean"]),
+                    "val_loss": None if not row["val/loss"] else float(row["val/loss"]),
+                }
+                for row in rows
+                if row.get("val/batch_inv_norm_rank_mean")
+            ]
+        if not validations:
+            raise RuntimeError("No persisted validation metrics found; gate decision is unavailable.")
+        return validations
 
     old_setup = Experiment.setup_trainer
     old_fit = Experiment.fit
@@ -107,7 +107,6 @@ def main() -> None:
                 if isinstance(callback, ModelCheckpoint):
                     callback.save_weights_only = False
                     callback.save_last = True
-            trainer.callbacks.insert(0, GateAudit())
         return trainer
 
     def fit(self, trainer, train_loader, valid_loader):
@@ -125,8 +124,13 @@ def main() -> None:
     Experiment._test = skip_test
     try:
         result = experiment.run()
-        final_metric = validations[-1]["val_batch_inv_norm_rank_mean"] if validations else None
-        gate = "pass" if final_metric is not None and final_metric > GATE_THRESHOLD else "reject"
+        validations = read_validations()
+        final_metric = validations[-1]["val_batch_inv_norm_rank_mean"]
+        gate = "pass" if final_metric > GATE_THRESHOLD else "reject"
+        (args.output / "validation-gate.json").write_text(
+            json.dumps({"threshold": GATE_THRESHOLD, "validations": validations}, indent=2),
+            encoding="utf-8",
+        )
         (args.output / "gate-decision.json").write_text(
             json.dumps({"decision": gate, "threshold": GATE_THRESHOLD,
                         "final_validation_metric": final_metric, "result": result}, indent=2),

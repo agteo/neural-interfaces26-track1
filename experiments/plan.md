@@ -85,12 +85,12 @@ choose a submission candidate.
    size before comparing test metrics. Then replicate on seeds 34 and 35 before
    promoting a modeling change.
 
-The next execution-method control should isolate validation cadence with the
-NB-006 model/data settings and `num_workers=0`. It must confirm that less
-frequent validation reduces wall time without materially changing the selected
-epoch before the screening protocol is used for architecture or exposure
-decisions. Do not increase validation batch size or use a validation subset
-until separately calibrated: the validation rank metric is batch-based.
+NB-008 passed its predeclared high-exposure gate (epoch-5 validation rank
+0.512418 versus the 0.508775 threshold). Next, run NB-009: the seed-33,
+40-epoch, ten-window-hours-per-epoch confirmation with zero workers and full
+validation every epoch. Do not increase validation batch size or use a
+validation subset until separately calibrated: the validation rank metric is
+batch-based.
 
 ## Submission discipline
 

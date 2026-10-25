@@ -56,13 +56,12 @@ The next steps are:
 1. `NB-006` completed the instrumented seed-33 one-window-hour control. `NB-007`
    rejected four-worker loading on the low-RAM laptop: it was stable but slower
    end-to-end. Use `num_workers=0` for local comparison-grade work.
-2. Run `NB-008`, a seed-33 five-epoch, ten-window-hours-per-epoch exposure
+2. `NB-008`, a seed-33 five-epoch, ten-window-hours-per-epoch exposure
    gate. Keep the data, model, batch size and split fixed; validate the complete
    validation set at epochs 3 and 5, and do not run the test phase. Continue to
    the full 40-epoch exposure comparison only if the final validation proxy
-   exceeds NB-006's best observed value (0.508775). Otherwise reject the larger
-   budget before spending on it.
-3. A passed gate earns a 40-epoch seed-33 confirmation with full validation at
+   exceeds NB-006's best observed value (0.508775). It passed at 0.512418.
+3. Run `NB-009`, the 40-epoch seed-33 confirmation with full validation at
    every epoch, then seeds 34 and 35. Only those confirmation runs may inspect
    test metrics. Declare the proportionally stretched OneCycle schedule as part
    of the budget change.
@@ -145,10 +144,11 @@ Retain this three-seed series as a low-exposure, seen-participant comparison
 reference. NB-006 completed its instrumented seed-33 control: its curves show a
 modest validation-rank rise to 0.508775, at 2,280 updates and 0.137 dataset-pass
 equivalents. NB-007 rejected multi-worker loading under the available CPU RAM.
-The next experiment is NB-008: a five-epoch, ten-window-hours-per-epoch,
-zero-worker exposure gate on seed 33. It uses validation only; a full 40-epoch
-run is conditional on exceeding the NB-006 validation proxy. Use the logged
-control to guide a larger-exposure comparison before REVE.
+NB-008 passed its validation-only exposure gate at 0.512418, exceeding the
+predeclared 0.508775 threshold. The next experiment is NB-009: a full 40-epoch,
+ten-window-hours-per-epoch, zero-worker seed-33 confirmation. It restores
+full validation every epoch and inspects test only after checkpoint selection.
+Use that confirmation to guide a larger-exposure comparison before REVE.
 Establish joint participant/image holdout before promoting sealed-transfer
 performance; the existing split shares all 20 participants across partitions.
 See [the audit](audits/matched-baseline-2026-10-25.md).
