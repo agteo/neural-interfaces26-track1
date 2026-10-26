@@ -23,6 +23,7 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-010 | Xu2025Alljoined debug | 33 | completed | readiness only | investigate | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
 | NB-011 | Xu2025Alljoined | 33 | completed | validation rank 0.513081; test skipped | investigate (narrow gate pass) | [Understanding NB-011](17-understanding-nb011-results.md) |
 | NB-012 | Xu2025Alljoined | 33 | completed | 4.5000% (200-image gallery) | reject frozen probe | [Understanding NB-012](18-understanding-nb012-results.md) |
+| NB-013 | Xu2025Alljoined | 34 | planned | test after validation-selected training | investigate | `experiments/configs/NB-013.md` |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
