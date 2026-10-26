@@ -94,12 +94,11 @@ same 200-image test gallery: the `_size=250` suffix denotes a requested cap,
 which falls back to the available 200 labels. This is a valid one-seed exposure
 comparison; repeat before promotion.
 
-NB-010's frozen-REVE readiness smoke test completed successfully. Next run
-NB-011, the separate short frozen-REVE validation gate, before any full REVE
-run. It matches NB-008's seed-33 five-epoch high-exposure screen (batch 64,
-ten window-hours per epoch and zero workers) and does not touch the test split.
-The gate must beat NB-008's persisted epoch-five validation rank, 0.5124175549.
-The
+NB-010's frozen-REVE readiness smoke test completed successfully. NB-011 then
+narrowly passed its separate frozen-REVE validation gate: 0.513081 versus the
+0.512418 threshold, with no test evaluation. Next run NB-012, a 40-epoch,
+ten-window-hour frozen-REVE confirmation matched to NB-009. It selects on full
+validation every epoch and evaluates the held-out test once at the end. The
 plain-language rationale and the later LoRA/full-fine-tuning decision ladder
 are in [`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).
 

@@ -21,7 +21,8 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-008 | Xu2025Alljoined | 33 | completed | validation-only gate | investigate (passed) | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
 | NB-009 | Xu2025Alljoined | 33 | completed | 10.9750% (200-image gallery) | investigate; one seed | [Understanding NB-009](13-understanding-nb009-results.md) |
 | NB-010 | Xu2025Alljoined debug | 33 | completed | readiness only | investigate | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
-| NB-011 | Xu2025Alljoined | 33 | planned | validation-only gate | investigate | `experiments/configs/NB-011.md` |
+| NB-011 | Xu2025Alljoined | 33 | completed | validation rank 0.513081; test skipped | investigate (narrow gate pass) | [Understanding NB-011](17-understanding-nb011-results.md) |
+| NB-012 | Xu2025Alljoined | 33 | planned | test after validation-selected training | investigate | `experiments/configs/NB-012.md` |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior

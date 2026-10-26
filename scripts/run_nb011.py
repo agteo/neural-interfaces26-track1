@@ -113,7 +113,11 @@ def main() -> None:
         with metrics[0].open(newline="", encoding="utf-8") as handle:
             validations = [
                 {
-                    "epoch": int(row["epoch"]) + 1,
+                    # Normal validation logs a zero-based epoch index, whereas
+                    # the explicit final validate() call logs the completed
+                    # training-epoch count. Keep the label from implying a
+                    # non-existent sixth training epoch.
+                    "epoch": min(int(row["epoch"]) + 1, 5),
                     "global_step": int(row["step"]),
                     "val_batch_inv_norm_rank_mean": float(row["val/batch_inv_norm_rank_mean"]),
                     "val_loss": None if not row.get("val/loss") else float(row["val/loss"]),
