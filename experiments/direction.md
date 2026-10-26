@@ -160,8 +160,9 @@ high-exposure evidence; its one-seed status still requires replication before
 promotion. NB-010 verified local REVE readiness and NB-011 narrowly passed
 its five-epoch validation-only gate at 0.513081, but NB-012's full frozen-REVE
 confirmation reached 0.0450000 Top-5 compared with NB-009's 0.1097500 on the
-same 200-image gallery. Reject frozen REVE linear probing and next replicate
-the high-exposure EEGNet setting on seed 34. The agreed
+same 200-image gallery. NB-013 then closely replicated the high-exposure
+EEGNet result at 0.1040000 Top-5 on model seed 34. Reject frozen REVE linear
+probing and next replicate high-exposure EEGNet on seed 35. The agreed
 plain-language REVE decision path,
 submission constraints, and deferred opportunities are recorded in
 [`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).
