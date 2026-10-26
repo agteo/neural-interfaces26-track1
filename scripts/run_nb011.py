@@ -64,6 +64,13 @@ def main() -> None:
     # Windows that executor creates a symlink and needs Developer Mode/admin
     # privilege.  Run this one local experiment in the current process instead.
     config["infra.cluster"] = None
+    # REVE changes EEG extraction to 200 Hz, which triggers a new cache build.
+    # Its nested extractor otherwise inherits the automatic Submitit executor
+    # and again spawns a Windows subprocess/symlink.  Keep cache construction
+    # in this process as well.  The image-target cache is set likewise so a
+    # cold cache cannot reintroduce the same platform-specific failure.
+    config["data.neuro.infra.cluster"] = None
+    config["data.target.infra.cluster"] = None
     config["seed"] = config["data.seed"] = 33
     config["data.num_workers"] = 0
     config["data.prefetch_factor"] = None

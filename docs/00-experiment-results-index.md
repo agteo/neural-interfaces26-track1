@@ -76,6 +76,8 @@ Use these repository files at different levels of detail:
 - `experiments/ledger.csv`: compact machine-readable run ledger;
 - `experiments/configs/NB-XXX.md`: authoritative experiment record;
 - `docs/*-understanding-nbXXX-results.md`: human-readable interpretation;
+- `docs/15-understanding-dataset-exposure.md`: the Xu2025Alljoined trial and
+  training-exposure accounting;
 - `experiments/direction.md`: current strategy and next experiment; and
 - `experiments/plan.md`: ordered execution plan.
 
