@@ -77,10 +77,11 @@ The next steps are:
 
 After these diagnostics, compare one modeling change at a time:
 
-1. A frozen REVE foundation-model probe. NB-010 passed the readiness smoke
-   test and NB-011 narrowly passed its predeclared five-epoch validation gate.
-   NB-012 is the 40-epoch, ten-window-hour confirmation matched to NB-009;
-   validation selects its checkpoint and test evaluation occurs once at the end.
+1. A frozen REVE foundation-model probe. NB-010 passed readiness and NB-011
+   narrowly passed its five-epoch gate, but the matched NB-012 confirmation
+   reached 4.50% versus NB-009 EEGNet's 10.975% on the same 200-image gallery.
+   Reject the frozen linear-probe setting for this protocol; a later REVE
+   experiment would need a materially different, separately justified method.
 2. EEGNet regularization or augmentation, such as channel dropout.
 3. Broader permitted public-data pretraining followed by Alljoined fine-tuning.
 4. A small ensemble only if component models make different errors and the
@@ -157,9 +158,10 @@ Top-5 on the same 200-image gallery as NB-006; the `_size=250` metric suffix is
 a requested cap, not the actual gallery count. Preserve it as strong
 high-exposure evidence; its one-seed status still requires replication before
 promotion. NB-010 verified local REVE readiness and NB-011 narrowly passed
-its five-epoch validation-only gate at 0.513081. The next experiment is
-NB-012's full frozen-REVE confirmation, controlled against NB-009's 40-epoch
-ten-window-hour budget. The agreed
+its five-epoch validation-only gate at 0.513081, but NB-012's full frozen-REVE
+confirmation reached 0.0450000 Top-5 compared with NB-009's 0.1097500 on the
+same 200-image gallery. Reject frozen REVE linear probing and next replicate
+the high-exposure EEGNet setting on seed 34. The agreed
 plain-language REVE decision path,
 submission constraints, and deferred opportunities are recorded in
 [`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).

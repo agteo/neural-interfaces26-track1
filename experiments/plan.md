@@ -95,10 +95,11 @@ which falls back to the available 200 labels. This is a valid one-seed exposure
 comparison; repeat before promotion.
 
 NB-010's frozen-REVE readiness smoke test completed successfully. NB-011 then
-narrowly passed its separate frozen-REVE validation gate: 0.513081 versus the
-0.512418 threshold, with no test evaluation. Next run NB-012, a 40-epoch,
-ten-window-hour frozen-REVE confirmation matched to NB-009. It selects on full
-validation every epoch and evaluates the held-out test once at the end. The
+narrowly passed its separate frozen-REVE validation gate, but the matched
+NB-012 confirmation reached 4.50% Top-5 versus NB-009 EEGNet's 10.975% on the
+same 200-image gallery. Reject this frozen-probe REVE setting. Next replicate
+NB-009's 40-epoch, ten-window-hour EEGNet setting on seed 34 before pursuing a
+different modeling change. The
 plain-language rationale and the later LoRA/full-fine-tuning decision ladder
 are in [`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).
 
