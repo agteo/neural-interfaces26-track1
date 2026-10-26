@@ -7,7 +7,7 @@ baseline. It changes only the random seed from NB-002.
 
 The run completed all 40 epochs and retained the best checkpoint from epoch 39.
 Subject-aggregated full-retrieval Top-5 was 2.6500%, compared with 2.7000% for
-NB-002 and a simple random reference of 2.0000% for the 250-image gallery.
+NB-002 and a simple random reference of 2.5000% for the 200-image gallery.
 
 | Metric | NB-002 seed 33 | NB-003 seed 34 |
 |---|---:|---:|

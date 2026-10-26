@@ -10,8 +10,8 @@ checkpoint, or NeuralBench job files.
 
 The run completed successfully for seed 33, trained for all 40 epochs, and
 retained the best checkpoint from epoch 39. Its primary subject-aggregated
-Top-5 accuracy was 2.7000%, compared with a simple random reference of 2.0000%
-for a 250-image gallery.
+Top-5 accuracy was 2.7000%, compared with a simple random reference of 2.5000%
+for a 200-image gallery.
 
 This is a weak positive result from one seed. It establishes that the matched
 data pipeline works, but it does not establish a stable baseline or justify a
@@ -49,10 +49,10 @@ record and ledger retain the raw decimal values.
 
 | Metric | Result | Simple random reference |
 |---|---:|---:|
-| Pooled full-retrieval Top-5 | 2.6430% | 2.0000% |
-| Instance-aggregated full-retrieval Top-5 | 3.0000% | 2.0000% |
-| Subject-aggregated full-retrieval Top-5 | 2.7000% | 2.0000% |
-| Subject-aggregated full-retrieval Top-1 | 0.6000% | 0.4000% |
+| Pooled full-retrieval Top-5 | 2.6430% | 2.5000% |
+| Instance-aggregated full-retrieval Top-5 | 3.0000% | 2.5000% |
+| Subject-aggregated full-retrieval Top-5 | 2.7000% | 2.5000% |
+| Subject-aggregated full-retrieval Top-1 | 0.6000% | 0.5000% |
 | Pooled mean inverse normalized rank | 0.507190 | approximately 0.5 |
 | Instance-aggregated mean inverse normalized rank | 0.527512 | approximately 0.5 |
 | Subject-aggregated mean inverse normalized rank | 0.520971 | approximately 0.5 |
@@ -62,11 +62,11 @@ record and ledger retain the raw decimal values.
 | Batch mean inverse normalized rank | 0.507194 | approximately 0.5 |
 | Batch Pearson correlation | 0.000378 | 0.0 |
 
-The gallery contained 250 candidates, so the simple random references are:
+The gallery contained 200 candidates, so the simple random references are:
 
 ```text
-Top-5 chance = 5 / 250 = 2.0%
-Top-1 chance = 1 / 250 = 0.4%
+Top-5 chance = 5 / 200 = 2.5%
+Top-1 chance = 1 / 200 = 0.5%
 ```
 
 The primary metric's exact stored value is:
@@ -93,7 +93,7 @@ The three Top-5 variants answer slightly different questions:
 
 Aggregation can reduce EEG noise, but NB-002 does not show a uniformly large
 gain: instance aggregation reached 3.0%, while subject aggregation reached
-2.7%. All three values are close to the 2.0% random reference.
+2.7%. All three values are close to the 2.5% random reference.
 
 The inverse normalized rank metrics are slightly above their approximate 0.5
 random expectation. This suggests that the correct images tend to rank a bit

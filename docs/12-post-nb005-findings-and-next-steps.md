@@ -25,15 +25,16 @@ unseen participants.
 | NB-006 | Was the original seed-33 baseline reproducible, and was it still learning? | It completed 40 epochs/2,280 updates. Validation rank rose modestly from 0.4995 to about 0.5088, while validation loss was nearly flat. Test Top-5 was 3.125%. | Investigate more training exposure; do not treat this one seed as a new model win. |
 | NB-007 | Would four DataLoader workers use the GPU better and shorten the run? | It first ran out of RAM when validation workers spawned. The repaired training-workers-only version completed but averaged 274 s/epoch, about 46% slower than NB-006's 187 s. | Reject this four-worker profile. Keep zero workers for stable local work. |
 | NB-008 | Does much more exposure help soon enough to justify a full run? | Five epochs at ten window-hours per epoch reached validation rank 0.5124, above the predeclared NB-006 comparison value of 0.5088. Test was intentionally not run. | Gate passed; run a full confirmation. |
-| NB-009 | Does the high-exposure gain persist through a full 40-epoch seed-33 run? | In progress when this note was written. It uses the same EEGNet setup, but 22,800 expected updates and full validation every epoch. | Await result before judging the high-exposure baseline. |
+| NB-009 | Does the high-exposure gain persist through a full 40-epoch seed-33 run? | It completed 22,520 updates, selected epoch 37 by validation rank, and reported 10.975% subject-aggregated Top-5 on the same 200-image gallery as NB-006. | Exposure is strongly promising; repeat before promotion. |
 | NB-010 | Can the local machine run pretrained REVE safely? | Planned two-epoch, five-batch frozen-backbone smoke test, with no test phase. | A readiness check only; it makes no quality claim. |
 
 ## What this means in simple terms
 
 The early baseline probably did not give EEGNet enough chances to learn: it
 saw only a small fraction of the available training examples. NB-008 gave a
-small but encouraging signal that more exposure helps. NB-009 is the necessary
-check that tells us whether that signal lasts over a proper full run.
+small but encouraging signal that more exposure helps. NB-009 confirmed that
+the validation improvement lasts through a proper full run and reported a
+directly comparable 200-image test result.
 
 The laptop's limiting resource is not the GPU's raw memory or temperature.
 EEGNet is small, while data preparation and validation are comparatively

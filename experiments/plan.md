@@ -86,14 +86,20 @@ choose a submission candidate.
    promoting a modeling change.
 
 NB-008 passed its predeclared high-exposure gate (epoch-5 validation rank
-0.512418 versus the 0.508775 threshold). Next, run NB-009: the seed-33,
+0.512418 versus the 0.508775 threshold). NB-009 completed the seed-33,
 40-epoch, ten-window-hours-per-epoch confirmation with zero workers and full
-validation every epoch. Do not increase validation batch size or use a
-validation subset until separately calibrated: the validation rank metric is
-batch-based.
+validation every epoch. It selected epoch 37 and reported 0.1097500
+subject-aggregated Top-5 after 22,520 updates. Both NB-009 and NB-006 use the
+same 200-image test gallery: the `_size=250` suffix denotes a requested cap,
+which falls back to the available 200 labels. This is a valid one-seed exposure
+comparison; repeat before promotion.
 
-After NB-009, start with NB-010's frozen-REVE readiness smoke test. If it is
-safe, use a separate short REVE validation gate before any full REVE run. The
+NB-010's frozen-REVE readiness smoke test completed successfully. Next run
+NB-011, the separate short frozen-REVE validation gate, before any full REVE
+run. It matches NB-008's seed-33 five-epoch high-exposure screen (batch 64,
+ten window-hours per epoch and zero workers) and does not touch the test split.
+The gate must beat NB-008's persisted epoch-five validation rank, 0.5124175549.
+The
 plain-language rationale and the later LoRA/full-fine-tuning decision ladder
 are in [`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).
 

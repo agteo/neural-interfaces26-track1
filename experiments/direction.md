@@ -61,10 +61,12 @@ The next steps are:
    validation set at epochs 3 and 5, and do not run the test phase. Continue to
    the full 40-epoch exposure comparison only if the final validation proxy
    exceeds NB-006's best observed value (0.508775). It passed at 0.512418.
-3. Run `NB-009`, the 40-epoch seed-33 confirmation with full validation at
-   every epoch, then seeds 34 and 35. Only those confirmation runs may inspect
-   test metrics. Declare the proportionally stretched OneCycle schedule as part
-   of the budget change.
+3. `NB-009` completed the 40-epoch seed-33 confirmation after a safe resume.
+   Its validation-selected epoch-37 checkpoint reached reported
+   subject-aggregated Top-5 of 0.1097500 after 22,520 updates. Both it and
+   NB-006 use the same 200-image test gallery; `_size=250` is the callback's
+   requested retrieval cap, which falls back to the 200 available labels. This
+   is a valid one-seed exposure comparison; retain `investigate` until repeated.
 4. For future model ideas, use the same two-stage approach: a short low-RAM
    screen followed by a full-validation confirmation before multi-seed work.
 5. If curves remain flat, check learning mechanics and target alignment before
@@ -75,9 +77,10 @@ The next steps are:
 
 After these diagnostics, compare one modeling change at a time:
 
-1. A frozen REVE foundation-model probe. First run a readiness smoke test,
-   then a five-epoch validation-only gate; only a promising gate reaches a
-   longer confirmation and multi-seed comparison.
+1. A frozen REVE foundation-model probe. NB-010 passed the readiness smoke
+   test. NB-011 now runs the predeclared five-epoch validation-only gate with
+   the same seed, batch size and high-exposure budget as NB-008; only a pass
+   reaches a longer confirmation and multi-seed comparison.
 2. EEGNet regularization or augmentation, such as channel dropout.
 3. Broader permitted public-data pretraining followed by Alljoined fine-tuning.
 4. A small ensemble only if component models make different errors and the
@@ -147,11 +150,16 @@ reference. NB-006 completed its instrumented seed-33 control: its curves show a
 modest validation-rank rise to 0.508775, at 2,280 updates and 0.137 dataset-pass
 equivalents. NB-007 rejected multi-worker loading under the available CPU RAM.
 NB-008 passed its validation-only exposure gate at 0.512418, exceeding the
-predeclared 0.508775 threshold. The next experiment is NB-009: a full 40-epoch,
-ten-window-hours-per-epoch, zero-worker seed-33 confirmation. It restores
-full validation every epoch and inspects test only after checkpoint selection.
-Use that confirmation to guide the REVE readiness test and a fairer
-larger-exposure comparison. The agreed plain-language REVE decision path,
+predeclared 0.508775 threshold. NB-009 then completed its full 40-epoch,
+ten-window-hours-per-epoch, zero-worker seed-33 confirmation, selecting epoch
+37 on validation rank around 0.5795. It reported 0.1097500 subject-aggregated
+Top-5 on the same 200-image gallery as NB-006; the `_size=250` metric suffix is
+a requested cap, not the actual gallery count. Preserve it as strong
+high-exposure evidence; its one-seed status still requires replication before
+promotion. NB-010 verified local REVE readiness. The next experiment is
+NB-011's frozen-REVE validation gate, controlled against NB-008's five-epoch
+screen. The agreed
+plain-language REVE decision path,
 submission constraints, and deferred opportunities are recorded in
 [`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).
 Establish joint participant/image holdout before promoting sealed-transfer

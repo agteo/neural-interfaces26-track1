@@ -19,8 +19,9 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-006 | Xu2025Alljoined | 33 | completed | 3.1250% | investigate | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
 | NB-007 | Xu2025Alljoined | 33 | completed | not a score run | reject worker profile | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
 | NB-008 | Xu2025Alljoined | 33 | completed | validation-only gate | investigate (passed) | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
-| NB-009 | Xu2025Alljoined | 33 | in progress | pending | investigate | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
-| NB-010 | Xu2025Alljoined debug | 33 | planned | readiness only | investigate | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
+| NB-009 | Xu2025Alljoined | 33 | completed | 10.9750% (200-image gallery) | investigate; one seed | [Understanding NB-009](13-understanding-nb009-results.md) |
+| NB-010 | Xu2025Alljoined debug | 33 | completed | readiness only | investigate | [Post-NB-005 findings](12-post-nb005-findings-and-next-steps.md) |
+| NB-011 | Xu2025Alljoined | 33 | planned | validation-only gate | investigate | `experiments/configs/NB-011.md` |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -45,13 +46,25 @@ landed inside that historical range. It is the reproducible mechanics baseline.
 - NB-004 verified the 63-channel warm-up path, including a complete official
   local package replay on real data.
 - NB-002 started the higher-priority 32-channel matched-data baseline series.
-  Its 2.7% subject-aggregated Top-5 is only modestly above the 2.0% random
-  reference for its 250-image gallery.
+  Its 2.7% subject-aggregated Top-5 is only modestly above the 2.5% random
+  reference for its 200-image gallery.
 - NB-003 closely replicated NB-002 at 2.65% subject-aggregated Top-5.
 - NB-005 completed the seed series at 3.025%. Across seeds 33–35, the matched
   EEGNet baseline mean is 2.7917%, with a sample standard deviation of 0.2036
   percentage points. This series is now the promoted comparison baseline for
   controlled changes, not a promoted final model.
+
+NB-009 completed the high-exposure seed-33 confirmation and reported 10.9750%
+subject-aggregated Top-5 on the same 200-image gallery as NB-006. The
+`_size=250` metric suffix is a requested retrieval cap that falls back to the
+200 available labels. Its result is valid evidence that greater exposure helps,
+but remains a one-seed `investigate`. See
+[Understanding NB-009](13-understanding-nb009-results.md).
+
+NB-010 then verified that the locally cached pretrained REVE base model runs on
+this GPU. NB-011 is the first score-relevant REVE test: a frozen-probe,
+validation-only five-epoch gate matched to NB-008's seed, batch size and
+exposure. It will not use the held-out test split.
 
 The post-NB-005 findings and next steps are collected in
 [Post-NB-005 findings and next steps](12-post-nb005-findings-and-next-steps.md).

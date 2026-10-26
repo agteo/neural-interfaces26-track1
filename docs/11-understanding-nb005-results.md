@@ -13,17 +13,17 @@ points and a total range of 0.3750 percentage points.
 
 The result promotes this three-seed EEGNet series as the reproducible reference
 for future controlled experiments. It does not promote EEGNet as a strong or
-final competition model: the mean remains only modestly above the 2.0% random
-Top-5 reference for a 250-image gallery.
+final competition model: the mean remains only modestly above the 2.5% random
+Top-5 reference for a 200-image gallery.
 
 ## NB-005 final metrics
 
 | Metric | Result | Simple random reference |
 |---|---:|---:|
-| Pooled full-retrieval Top-5 | 2.6248% | 2.0000% |
-| Instance-aggregated full-retrieval Top-5 | 3.0000% | 2.0000% |
-| Subject-aggregated full-retrieval Top-5 | 3.0250% | 2.0000% |
-| Subject-aggregated full-retrieval Top-1 | 0.4250% | 0.4000% |
+| Pooled full-retrieval Top-5 | 2.6248% | 2.5000% |
+| Instance-aggregated full-retrieval Top-5 | 3.0000% | 2.5000% |
+| Subject-aggregated full-retrieval Top-5 | 3.0250% | 2.5000% |
+| Subject-aggregated full-retrieval Top-1 | 0.4250% | 0.5000% |
 | Pooled mean inverse normalized rank | 0.506436 | approximately 0.5 |
 | Instance-aggregated mean inverse normalized rank | 0.530302 | approximately 0.5 |
 | Subject-aggregated mean inverse normalized rank | 0.519931 | approximately 0.5 |
@@ -54,7 +54,7 @@ Sample standard dev: 0.2036 percentage points
 Minimum:             2.6500%
 Maximum:             3.0250%
 Range:               0.3750 percentage points
-Random Top-5:        2.0000%
+Random Top-5:        2.5000%
 ```
 
 The seeds agree closely enough to provide a useful reference distribution.

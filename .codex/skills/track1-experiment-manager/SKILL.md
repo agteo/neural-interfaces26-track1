@@ -46,6 +46,24 @@ a useful record:
 Do not invent a metric, checkpoint path, or claim of reproducibility. Keep
 raw logs and large artifacts outside Git.
 
+## Evidence checks before reporting
+
+Treat a metric-name suffix as a label, not self-explanatory metadata. Before
+reporting a result or a chance baseline, reconcile it against the retained
+artifacts in this order:
+
+1. raw `result.json` / `status.json` for the reported metric;
+2. the split or gallery manifest for actual distinct target count;
+3. raw warning/log output and, when needed, the callback implementation for
+   the metric's semantics; and
+4. the resolved configuration and all resume artifact roots for comparability.
+
+If those sources disagree, do not infer an explanation from a name or suffix.
+Record the uncertainty, resolve it from raw artifacts or source code, and only
+then state a comparison or random-chance reference. When a later check corrects
+an earlier report, repair every affected record, ledger note, and human-facing
+summary in the same change.
+
 ## Update sequence
 
 1. Update the experiment Markdown document with the actual result and a clear
