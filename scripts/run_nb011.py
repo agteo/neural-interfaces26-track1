@@ -60,6 +60,10 @@ def main() -> None:
         raise RuntimeError(f"Expected REVE's normal batch size 64, got {config.get('data.batch_size')}")
 
     config["infra.folder"] = str(args.output / "runs")
+    # Normal REVE presets select an automatic local Submitit executor.  On
+    # Windows that executor creates a symlink and needs Developer Mode/admin
+    # privilege.  Run this one local experiment in the current process instead.
+    config["infra.cluster"] = None
     config["seed"] = config["data.seed"] = 33
     config["data.num_workers"] = 0
     config["data.prefetch_factor"] = None
