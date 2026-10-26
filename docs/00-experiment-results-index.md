@@ -83,6 +83,8 @@ Use these repository files at different levels of detail:
   training-exposure accounting;
 - `docs/16-preparing-raw-eeg-data.md`: a safe starting workflow for future
   raw EEG recordings; and
+- `docs/19-training-and-learning-rates-primer.md`: a plain-language guide to
+  training, checkpoints, learning-rate schedules, and our experiment setup; and
 - `experiments/direction.md`: current strategy and next experiment; and
 - `experiments/plan.md`: ordered execution plan.
 
