@@ -30,10 +30,11 @@ within mini-batches. It does **not** yet answer whether the model identifies an
 image among all 200 held-out validation candidates. The batch Top-5 values
 around 11.8% use a batch-sized gallery, not the 200-image gallery.
 
-NB-019 is the next measurement. It loads NB-018's validation-selected epoch-29
-checkpoint without training, evaluates only the validation loader, and computes
-full-gallery retrieval metrics over its 200 images. It never evaluates the
-reserved test participants or images.
+NB-019 completed that measurement. It loaded NB-018's validation-selected
+epoch-29 checkpoint without training, evaluated only the validation loader,
+and reached 5.7500% subject-aggregated Top-5 across its 200 images. It never
+evaluated the reserved test participants or images. NB-020 now repeats the
+training with model seed 34 while asserting the exact same split manifest.
 
 ## Checkpoints
 

@@ -24,7 +24,6 @@ from run_nb002 import _install_windows_resource_shim
 
 
 SPLIT_SEED = 33
-MODEL_SEED = 33
 VALIDATION_GALLERY_SIZE = 200
 
 
@@ -115,6 +114,9 @@ def main() -> None:
     parser.add_argument("--output", type=Path, help="Fresh artifact directory")
     parser.add_argument("--check-only", action="store_true", help="Build and audit the split; do not train")
     parser.add_argument("--epochs", type=int, default=5, help="Training epochs for this predeclared launcher")
+    parser.add_argument("--model-seed", type=int, default=33, help="Model initialization seed")
+    parser.add_argument("--manifest-reference", type=Path,
+                        help="Existing manifest that must exactly match the generated split")
     parser.add_argument("--experiment-id", default="NB-017", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.epochs < 1:
@@ -124,6 +126,13 @@ def main() -> None:
     if not source.is_file():
         raise FileNotFoundError(f"Cached Xu2025 metadata not found: {source}")
     manifest = build_manifest(source)
+    manifest_reference = args.manifest_reference.resolve() if args.manifest_reference else None
+    if manifest_reference is not None:
+        if not manifest_reference.is_file():
+            raise FileNotFoundError(f"Manifest reference does not exist: {manifest_reference}")
+        expected_manifest = json.loads(manifest_reference.read_text(encoding="utf-8"))
+        if manifest != expected_manifest:
+            raise RuntimeError("Generated split does not exactly match --manifest-reference")
     if args.check_only:
         print(json.dumps(manifest["audit"], indent=2))
         print(f"{args.experiment_id} split preflight passed; no training started.")
@@ -150,7 +159,7 @@ def main() -> None:
     config["infra"]["folder"] = str(args.output / "runs")
     config["infra"]["mode"] = "retry"
     config["infra"]["cluster"] = None
-    config["seed"] = MODEL_SEED
+    config["seed"] = args.model_seed
     config["data"]["seed"] = SPLIT_SEED
     config["data"]["num_workers"] = 0
     config["data"]["prefetch_factor"] = None
@@ -177,8 +186,11 @@ def main() -> None:
     (args.output / "design.json").write_text(json.dumps({
         "baseline": "NB-015 (seen-participant/high-exposure comparison baseline)",
         "changed_factor": "new joint participant-and-image-held-out evaluation protocol",
-        "training": {"epochs": args.epochs, "max_neuro_hours_per_epoch": 10},
+        "training": {"epochs": args.epochs, "max_neuro_hours_per_epoch": 10, "model_seed": args.model_seed},
         "review_epochs": [epoch for epoch in (20, args.epochs) if epoch <= args.epochs],
+        "manifest_reference": None if manifest_reference is None else {
+            "path": str(manifest_reference), "sha256": _sha256(manifest_reference)
+        },
         "selection": "maximize val/batch_inv_norm_rank_mean; test disabled",
         "checkpoint_policy": "full best and callback-managed last checkpoints plus explicit final-training.ckpt after fit; use the named final checkpoint for the terminal state",
     }, indent=2) + "\n", encoding="utf-8")

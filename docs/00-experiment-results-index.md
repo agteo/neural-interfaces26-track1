@@ -29,7 +29,10 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-016 | Xu2025Alljoined | 33 | completed | validation rank 0.514624; test skipped | reject selective fine-tuning | [Understanding NB-016](22-understanding-nb016-results.md) |
 | NB-017 | Xu2025Alljoined | 33 | completed | validation rank 0.506315; test skipped | investigate; five epochs underpowered | [NB-017 record](../experiments/configs/NB-017.md) |
 | NB-018 | Xu2025Alljoined | 33 | completed | validation rank 0.562166; test skipped | investigate; full-gallery validation next | [Understanding NB-018](23-understanding-nb018-results.md) |
-| NB-019 | Xu2025Alljoined | 33 | planned | full 200-image validation retrieval | measure held-out retrieval without test access | [NB-019 record](../experiments/configs/NB-019.md) |
+| NB-019 | Xu2025Alljoined | 33 | completed | 5.7500% (200-image validation gallery) | investigate; replicate seed on identical manifest | [Understanding NB-019](24-understanding-nb019-results.md) |
+| NB-020 | Xu2025Alljoined | 34 | completed | validation rank 0.552763; test skipped | investigate; full-gallery validation completed in NB-021 | [NB-020 record](../experiments/configs/NB-020.md) |
+| NB-021 | Xu2025Alljoined | 34 | completed | 5.5000% (200-image validation gallery) | investigate; seed-35 replication next | [Understanding NB-020/NB-021](25-understanding-nb020-nb021-results.md) |
+| NB-022 | Xu2025Alljoined | 35 | planned | validation rank; test skipped | third strict same-manifest model-seed replication | [NB-022 record](../experiments/configs/NB-022.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -87,6 +90,13 @@ step is NB-017's joint participant-and-image-held-out EEGNet baseline.
 
 The post-NB-005 findings and next steps are collected in
 [Post-NB-005 findings and next steps](12-post-nb005-findings-and-next-steps.md).
+
+NB-019 and NB-021 provide the first two strict-holdout full-gallery results.
+Their subject-aggregated Top-5 scores are 5.7500% (seed 33) and 5.5000%
+(seed 34) on the same actual 200-image validation gallery, versus the 2.5%
+random reference. Their mean is 5.6250% with a 0.1768 percentage-point sample
+SD. This is encouraging two-seed evidence, not a promotion: NB-022 changes
+only the model seed to 35 and asserts an exact match to the NB-018 manifest.
 
 ## Sources of truth
 

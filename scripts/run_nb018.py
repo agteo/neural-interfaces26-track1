@@ -13,5 +13,5 @@ from run_nb017 import main
 
 
 if __name__ == "__main__":
-    sys.argv = [sys.argv[0], "--epochs", "30", "--experiment-id", "NB-018", *sys.argv[1:]]
+    sys.argv = [sys.argv[0], "--epochs", "30", "--model-seed", "33", "--experiment-id", "NB-018", *sys.argv[1:]]
     main()

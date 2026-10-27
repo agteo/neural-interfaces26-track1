@@ -77,9 +77,13 @@ The next steps are:
    only a small validation-rank rise (0.4940 to 0.5063), but earlier EEGNet
    curves improved most from epochs 10 to 20. NB-018 completed the fresh
    30-epoch schedule, reaching validation rank 0.5621660 at epoch 29. Its
-   public test partition remains reserved. NB-019 now evaluates that selected
-   checkpoint against the full 200-image validation gallery only; the batch
-   validation rank is not itself a final full-gallery transfer score.
+   public test partition remains reserved. NB-019 evaluated that selected
+   checkpoint against the full 200-image validation gallery only, reaching
+   5.7500% subject-aggregated Top-5 (2.5% random reference). The batch
+   validation rank is not itself a final full-gallery transfer score. NB-020
+   and its corresponding NB-021 retrieval evaluation reproduced the signal at
+   5.5000% Top-5 for model seed 34, close to NB-019 seed 33's 5.7500%. NB-022
+   is the third same-manifest, model-seed-35 replication.
 
 After these diagnostics, compare one modeling change at a time:
 
@@ -184,10 +188,14 @@ park the REVE branch. NB-017 completed the five-epoch EEGNet screen with a
 persisted joint participant/image holdout. Its weak early curve was
 underpowered rather than a transfer verdict. NB-018 then completed a fresh
 30-epoch schedule with validation rank 0.5621660 at its selected epoch 29.
-NB-019 is next: a no-training full 200-image validation-gallery retrieval pass
-on that checkpoint, never the reserved test loader. Establish this result
-before promoting any sealed-transfer performance; the earlier public split shares all 20
-participants across partitions.
+NB-019 and NB-021 completed no-training full 200-image validation-gallery
+retrieval passes, never the reserved test loader, reaching 5.7500% and 5.5000%
+subject-aggregated Top-5 for model seeds 33 and 34. Their two-seed mean is
+5.6250% with 0.1768 percentage-point sample SD. NB-022 now repeats the
+30-epoch EEGNet training with model seed 35 and the exact persisted NB-018
+manifest. Complete its separate validation-only retrieval evaluation before
+promoting any sealed-transfer performance; the earlier public split shares all
+20 participants across partitions.
 See [the audit](audits/matched-baseline-2026-10-25.md).
 
 NB-006 launch preparation exposed a Windows path-length failure before training,

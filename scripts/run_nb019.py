@@ -1,4 +1,4 @@
-"""NB-019: full 200-image retrieval evaluation on NB-018 validation only.
+"""Full 200-image retrieval evaluation on a joint-holdout validation loader.
 
 This launcher performs no optimization. It loads NB-018's validation-selected
 checkpoint and treats the existing validation loader as the evaluator's loader.
@@ -60,6 +60,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, default=NB018_CHECKPOINT,
                         help="NB-018 validation-selected best.ckpt")
+    parser.add_argument("--experiment-id", default="NB-019",
+                        help="Artifact and internal experiment identifier")
     parser.add_argument("--output", type=Path, help="Fresh NB-019 artifact directory")
     parser.add_argument("--check-only", action="store_true", help="Validate sources; do not evaluate")
     args = parser.parse_args()
@@ -67,25 +69,34 @@ def main() -> None:
     if not checkpoint.is_file():
         raise FileNotFoundError(f"Checkpoint does not exist: {checkpoint}")
     source_root = checkpoint.parents[2]
-    source_config = source_root / "resolved-config.yaml"
+    # ``resolved-config.yaml`` is a human-readable dump and alphabetically
+    # reorders Chain steps. Use the run-time config saved by NeuralBench, whose
+    # ordered mapping preserves source -> filter -> split execution.
+    source_config = checkpoint.parent / "config.yaml"
     source_manifest = source_root / "split-manifest.json"
     if not source_config.is_file() or not source_manifest.is_file():
-        raise FileNotFoundError("NB-018 resolved configuration and split manifest must accompany checkpoint")
+        raise FileNotFoundError("NB-018 run-time configuration and split manifest must accompany checkpoint")
     state = read_checkpoint(checkpoint)
+    import yaml
+
+    source_config_data = yaml.safe_load(source_config.read_text(encoding="utf-8"))
+    source_steps = source_config_data["data"]["study"]["steps"]
+    if list(source_steps) != ["source", "filter_stimuli", "split"]:
+        raise RuntimeError(f"Unexpected study step order: {list(source_steps)}")
     manifest = json.loads(source_manifest.read_text(encoding="utf-8"))
     audit = manifest.get("audit", {})
     if audit.get("overlap") != {"participants": 0, "images": 0}:
         raise ValueError("Refusing evaluation: source manifest does not prove zero split overlap")
     if args.check_only:
-        print(f"NB-019 source checkpoint valid: epoch {state['epoch']}, step {state['global_step']}")
+        print(f"{args.experiment_id} source checkpoint valid: epoch {state['epoch']}, step {state['global_step']}")
         print(json.dumps({"manifest_audit": audit, "checkpoint_sha256": sha256(checkpoint)}, indent=2))
-        print("NB-019 preflight passed; no evaluation started.")
+        print(f"{args.experiment_id} preflight passed; no evaluation started.")
         return
 
     repo = Path(__file__).resolve().parents[1]
     if args.output is None:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        args.output = repo.parent / "results" / "NB-019" / stamp
+        args.output = repo.parent / "results" / args.experiment_id / stamp
     args.output = args.output.resolve()
     if args.output.exists():
         raise RuntimeError(f"Refusing to overwrite existing output: {args.output}")
@@ -93,13 +104,12 @@ def main() -> None:
     shutil.copy2(source_manifest, args.output / "source-split-manifest.json")
     log = (args.output / "evaluation.log").open("a", encoding="utf-8", buffering=1)
     sys.stdout, sys.stderr = TeeStream(sys.stdout, log), TeeStream(sys.stderr, log)
-    print(f"NB-019 artifacts: {args.output}", flush=True)
+    print(f"{args.experiment_id} artifacts: {args.output}", flush=True)
 
     _install_windows_resource_shim()
-    import yaml
     from neuralbench.main import Experiment
 
-    config = yaml.safe_load(source_config.read_text(encoding="utf-8"))
+    config = source_config_data
     config["infra"]["folder"] = str(args.output / "runs")
     config["infra"]["mode"] = "retry"
     config["infra"]["cluster"] = None
@@ -113,14 +123,18 @@ def main() -> None:
 
     experiment = Experiment(**config)
     identity = json.dumps(experiment.model_dump(mode="json"), sort_keys=True)
-    experiment.infra._uid_string = "{method:.0}{version:.0}{uid:.0}nb019-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
-    (args.output / "resolved-config.yaml").write_text(yaml.safe_dump(experiment.model_dump(mode="json")), encoding="utf-8")
+    experiment.infra._uid_string = "{method:.0}{version:.0}{uid:.0}" + args.experiment_id.lower() + "-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
+    (args.output / "resolved-config.yaml").write_text(
+        yaml.safe_dump(experiment.model_dump(mode="json"), sort_keys=False), encoding="utf-8"
+    )
     provenance = {
         "mode": "validation-only full retrieval; no optimizer or training batches",
         "source_checkpoint": str(checkpoint),
         "source_checkpoint_sha256": sha256(checkpoint),
         "source_checkpoint_epoch": state["epoch"],
         "source_checkpoint_step": state["global_step"],
+        "source_runtime_config": str(source_config),
+        "source_runtime_config_sha256": sha256(source_config),
         "source_manifest": str(source_manifest),
         "source_manifest_sha256": sha256(source_manifest),
         "manifest_audit": audit,
@@ -148,7 +162,7 @@ def main() -> None:
         (args.output / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
         (args.output / "status.json").write_text(json.dumps({"status": "completed", "result": result,
             "provenance": provenance}, indent=2), encoding="utf-8")
-        print("NB-019 completed: validation full retrieval only; reserved test loader was not evaluated.")
+        print(f"{args.experiment_id} completed: validation full retrieval only; reserved test loader was not evaluated.")
     except BaseException as exc:
         (args.output / "status.json").write_text(json.dumps({"status": "failed", "error": repr(exc),
             "provenance": provenance}, indent=2), encoding="utf-8")
