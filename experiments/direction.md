@@ -73,9 +73,13 @@ The next steps are:
    spending on another architecture. Replicate promising settings on seeds 34
    and 35; a single-seed diagnostic remains `investigate`.
 6. Establish a fresh EEGNet baseline with joint participant/image holdout before
-   any claim about sealed transfer. This is NB-017: a five-epoch,
-   validation-only screen with an explicit 16/2/2 participant partition and
-   three disjoint image galleries. Its public test partition remains reserved.
+   any claim about sealed transfer. NB-017 completed the five-epoch screen with
+   only a small validation-rank rise (0.4940 to 0.5063), but earlier EEGNet
+   curves improved most from epochs 10 to 20. NB-018 completed the fresh
+   30-epoch schedule, reaching validation rank 0.5621660 at epoch 29. Its
+   public test partition remains reserved. NB-019 now evaluates that selected
+   checkpoint against the full 200-image validation gallery only; the batch
+   validation rank is not itself a final full-gallery transfer score.
 
 After these diagnostics, compare one modeling change at a time:
 
@@ -112,7 +116,9 @@ validation and test. Validation also shares the training images. Subject
 aggregation averages repetitions; it does not imply participant holdout.
 The new transfer protocol must predeclare disjoint participant groups and
 separate validation/test image sets, persist their manifests, and use
-full-gallery validation metrics for selection. Models trained on all 20
+full-gallery validation metrics for promotion. NB-018 uses batch validation
+rank only to screen whether the stricter baseline is learning at all; a later
+full-gallery validator is required before any transfer claim. Models trained on all 20
 participants cannot serve as unseen-participant baselines.
 
 ## Direction 5 — preserve reproducibility from the first real run
@@ -174,9 +180,13 @@ SD, so freeze it as the comparison baseline. NB-016 completed its selective
 REVE fine-tuning gate: only REVE's final transformer block and retrieval head
 trained, while 21/22 pretrained blocks remained frozen. Its final validation
 rank was 0.5146240, below the predeclared 0.5160809 threshold, so reject and
-park the REVE branch. NB-017 is next: an EEGNet screen with a persisted joint
-participant/image holdout. Establish this baseline before promoting any
-sealed-transfer performance; the earlier public split shares all 20
+park the REVE branch. NB-017 completed the five-epoch EEGNet screen with a
+persisted joint participant/image holdout. Its weak early curve was
+underpowered rather than a transfer verdict. NB-018 then completed a fresh
+30-epoch schedule with validation rank 0.5621660 at its selected epoch 29.
+NB-019 is next: a no-training full 200-image validation-gallery retrieval pass
+on that checkpoint, never the reserved test loader. Establish this result
+before promoting any sealed-transfer performance; the earlier public split shares all 20
 participants across partitions.
 See [the audit](audits/matched-baseline-2026-10-25.md).
 

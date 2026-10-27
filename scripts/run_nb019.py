@@ -1,0 +1,161 @@
+"""NB-019: full 200-image retrieval evaluation on NB-018 validation only.
+
+This launcher performs no optimization. It loads NB-018's validation-selected
+checkpoint and treats the existing validation loader as the evaluator's loader.
+The reserved test loader is never passed to Lightning.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import joint_holdout  # noqa: F401 - registers manifest split for resolved config loading
+from run_nb002 import _install_windows_resource_shim
+
+
+NB018_ROOT = Path(r"C:\Users\alext\Documents\BCI\results\NB-018\20261027T080236657268Z")
+NB018_CHECKPOINT = NB018_ROOT / "runs" / "nb-018-5406d71c9b06c7d3e6c1" / "best.ckpt"
+
+
+class TeeStream:
+    def __init__(self, console, log):
+        self.console, self.log = console, log
+
+    def write(self, text):
+        self.console.write(text)
+        self.log.write(text)
+        self.log.flush()
+        return len(text)
+
+    def flush(self):
+        self.console.flush()
+        self.log.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.console, name)
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read_checkpoint(path: Path) -> dict:
+    import torch
+
+    state = torch.load(path, map_location="cpu", weights_only=False)
+    required = {"epoch", "global_step", "state_dict"}
+    missing = required - set(state)
+    if missing:
+        raise ValueError(f"Not a Lightning model checkpoint; missing {sorted(missing)}")
+    return state
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--checkpoint", type=Path, default=NB018_CHECKPOINT,
+                        help="NB-018 validation-selected best.ckpt")
+    parser.add_argument("--output", type=Path, help="Fresh NB-019 artifact directory")
+    parser.add_argument("--check-only", action="store_true", help="Validate sources; do not evaluate")
+    args = parser.parse_args()
+    checkpoint = args.checkpoint.resolve()
+    if not checkpoint.is_file():
+        raise FileNotFoundError(f"Checkpoint does not exist: {checkpoint}")
+    source_root = checkpoint.parents[2]
+    source_config = source_root / "resolved-config.yaml"
+    source_manifest = source_root / "split-manifest.json"
+    if not source_config.is_file() or not source_manifest.is_file():
+        raise FileNotFoundError("NB-018 resolved configuration and split manifest must accompany checkpoint")
+    state = read_checkpoint(checkpoint)
+    manifest = json.loads(source_manifest.read_text(encoding="utf-8"))
+    audit = manifest.get("audit", {})
+    if audit.get("overlap") != {"participants": 0, "images": 0}:
+        raise ValueError("Refusing evaluation: source manifest does not prove zero split overlap")
+    if args.check_only:
+        print(f"NB-019 source checkpoint valid: epoch {state['epoch']}, step {state['global_step']}")
+        print(json.dumps({"manifest_audit": audit, "checkpoint_sha256": sha256(checkpoint)}, indent=2))
+        print("NB-019 preflight passed; no evaluation started.")
+        return
+
+    repo = Path(__file__).resolve().parents[1]
+    if args.output is None:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        args.output = repo.parent / "results" / "NB-019" / stamp
+    args.output = args.output.resolve()
+    if args.output.exists():
+        raise RuntimeError(f"Refusing to overwrite existing output: {args.output}")
+    args.output.mkdir(parents=True)
+    shutil.copy2(source_manifest, args.output / "source-split-manifest.json")
+    log = (args.output / "evaluation.log").open("a", encoding="utf-8", buffering=1)
+    sys.stdout, sys.stderr = TeeStream(sys.stdout, log), TeeStream(sys.stderr, log)
+    print(f"NB-019 artifacts: {args.output}", flush=True)
+
+    _install_windows_resource_shim()
+    import yaml
+    from neuralbench.main import Experiment
+
+    config = yaml.safe_load(source_config.read_text(encoding="utf-8"))
+    config["infra"]["folder"] = str(args.output / "runs")
+    config["infra"]["mode"] = "retry"
+    config["infra"]["cluster"] = None
+    config["eval_only"] = True
+    config["delete_checkpoints_on_exit"] = False
+    config["wandb_config"] = None
+    config["csv_config"] = {"name": "full_retrieval", "version": 0, "flush_logs_every_n_steps": 1}
+    config["data"]["num_workers"] = 0
+    config["data"]["prefetch_factor"] = None
+    config["data"]["persistent_workers"] = False
+
+    experiment = Experiment(**config)
+    identity = json.dumps(experiment.model_dump(mode="json"), sort_keys=True)
+    experiment.infra._uid_string = "{method:.0}{version:.0}{uid:.0}nb019-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
+    (args.output / "resolved-config.yaml").write_text(yaml.safe_dump(experiment.model_dump(mode="json")), encoding="utf-8")
+    provenance = {
+        "mode": "validation-only full retrieval; no optimizer or training batches",
+        "source_checkpoint": str(checkpoint),
+        "source_checkpoint_sha256": sha256(checkpoint),
+        "source_checkpoint_epoch": state["epoch"],
+        "source_checkpoint_step": state["global_step"],
+        "source_manifest": str(source_manifest),
+        "source_manifest_sha256": sha256(source_manifest),
+        "manifest_audit": audit,
+        "loader_policy": "only loaders['val'] is passed to tester.test; loaders['test'] is never passed or evaluated",
+        "gallery": "200 distinct validation images; two held-out validation participants",
+    }
+    (args.output / "design.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+
+    old_test = Experiment._test
+
+    def validation_full_retrieval(self, loaders, best_model_path):
+        tester = self.setup_trainer(is_test=True)
+        raw = dict(tester.test(self._brain_module, dataloaders=loaders["val"], ckpt_path=str(checkpoint))[0])
+        # The framework calls this a test loop to attach its full-retrieval
+        # callback; rename every returned metric so artifacts cannot be
+        # mistaken for a reserved-test result.
+        return {
+            key.replace("test/", "validation/") if key.startswith("test/") else key: value
+            for key, value in raw.items()
+        }
+
+    Experiment._test = validation_full_retrieval
+    try:
+        result = experiment.run()
+        (args.output / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+        (args.output / "status.json").write_text(json.dumps({"status": "completed", "result": result,
+            "provenance": provenance}, indent=2), encoding="utf-8")
+        print("NB-019 completed: validation full retrieval only; reserved test loader was not evaluated.")
+    except BaseException as exc:
+        (args.output / "status.json").write_text(json.dumps({"status": "failed", "error": repr(exc),
+            "provenance": provenance}, indent=2), encoding="utf-8")
+        raise
+    finally:
+        Experiment._test = old_test
+
+
+if __name__ == "__main__":
+    main()

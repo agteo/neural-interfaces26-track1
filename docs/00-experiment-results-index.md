@@ -27,7 +27,9 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-014 | Xu2025Alljoined | 34 | completed | validation rank 0.581472; test skipped | reject low-LR continuation gate | [NB-014 record](../experiments/configs/NB-014.md) |
 | NB-015 | Xu2025Alljoined | 35 | completed | 13.1500% (200-image gallery) | promote high-exposure comparison baseline | [Understanding NB-015](21-understanding-nb015-results.md) |
 | NB-016 | Xu2025Alljoined | 33 | completed | validation rank 0.514624; test skipped | reject selective fine-tuning | [Understanding NB-016](22-understanding-nb016-results.md) |
-| NB-017 | Xu2025Alljoined | 33 | planned | validation-only joint-holdout EEGNet screen | establish transfer baseline | [NB-017 record](../experiments/configs/NB-017.md) |
+| NB-017 | Xu2025Alljoined | 33 | completed | validation rank 0.506315; test skipped | investigate; five epochs underpowered | [NB-017 record](../experiments/configs/NB-017.md) |
+| NB-018 | Xu2025Alljoined | 33 | completed | validation rank 0.562166; test skipped | investigate; full-gallery validation next | [Understanding NB-018](23-understanding-nb018-results.md) |
+| NB-019 | Xu2025Alljoined | 33 | planned | full 200-image validation retrieval | measure held-out retrieval without test access | [NB-019 record](../experiments/configs/NB-019.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior

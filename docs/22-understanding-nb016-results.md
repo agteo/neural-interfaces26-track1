@@ -35,5 +35,6 @@ so the epoch-5 weights that produced the gate metric were not retained. This
 does not affect the rejection, because no checkpoint is promoted.
 
 The launcher now saves an explicit full `final-validation.ckpt` after any manual
-final validation. NB-017 uses an even simpler protection: it validates every
-epoch, so its full `last.ckpt` is the final evaluated state automatically.
+final validation. NB-017 also writes an explicit full `final-training.ckpt`
+after fit. This is necessary because the installed Lightning callback can leave
+`last.ckpt` at the best-validation epoch rather than the terminal epoch.

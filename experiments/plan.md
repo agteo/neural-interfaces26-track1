@@ -60,7 +60,7 @@ participant/image-held-out evaluation before promoting a transfer model.
 |---|---|---|
 | Prerequisite | NB-006 instrumented control, then seed-33 exposure comparison | curves and actual exposure support an interpretable budget decision |
 | Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
-| 1 | NB-017 joint participant/image-held-out EEGNet screen | manifest verifies zero participant and image overlap; test remains reserved |
+| 1 | NB-019 full-gallery validation retrieval | load NB-018's selected checkpoint; evaluate only the two held-out validation participants and their 200-image gallery; test remains reserved |
 | 2 | EEGNet regularization/augmentation | it improves held-out metrics across more than one seed |
 | 3 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
 | 4 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |

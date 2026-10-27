@@ -114,7 +114,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Fresh artifact directory")
     parser.add_argument("--check-only", action="store_true", help="Build and audit the split; do not train")
+    parser.add_argument("--epochs", type=int, default=5, help="Training epochs for this predeclared launcher")
+    parser.add_argument("--experiment-id", default="NB-017", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.epochs < 1:
+        raise ValueError("--epochs must be positive")
     repo = Path(__file__).resolve().parents[1]
     source = repo.parent / "cache/name=Xu2025Alljoined-b7782d64/cache/data/__exca_no_input__-3a94afcb.parquet"
     if not source.is_file():
@@ -122,11 +126,11 @@ def main() -> None:
     manifest = build_manifest(source)
     if args.check_only:
         print(json.dumps(manifest["audit"], indent=2))
-        print("NB-017 split preflight passed; no training started.")
+        print(f"{args.experiment_id} split preflight passed; no training started.")
         return
     if args.output is None:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        args.output = repo.parent / "results/NB-017" / stamp
+        args.output = repo.parent / "results" / args.experiment_id / stamp
     args.output = args.output.resolve()
     if args.output.exists():
         raise RuntimeError(f"Refusing to overwrite existing output: {args.output}")
@@ -134,7 +138,7 @@ def main() -> None:
     (args.output / "split-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     log = (args.output / "training.log").open("a", encoding="utf-8", buffering=1)
     sys.stdout, sys.stderr = TeeStream(sys.stdout, log), TeeStream(sys.stderr, log)
-    print(f"NB-017 artifacts: {args.output}", flush=True)
+    print(f"{args.experiment_id} artifacts: {args.output}", flush=True)
 
     _install_windows_resource_shim()
     import yaml
@@ -154,7 +158,7 @@ def main() -> None:
     config["data"]["study"]["steps"]["split"] = JointParticipantImageHoldout(
         manifest_path=args.output / "split-manifest.json"
     )
-    config["trainer_config"]["n_epochs"] = 5
+    config["trainer_config"]["n_epochs"] = args.epochs
     config["trainer_config"]["patience"] = 10
     config["trainer_config"]["enable_progress_bar"] = True
     config["trainer_config"]["log_every_n_steps"] = 20
@@ -166,16 +170,17 @@ def main() -> None:
 
     experiment = Experiment(**config)
     identity = json.dumps(experiment.model_dump(mode="json"), sort_keys=True)
-    experiment.infra._uid_string = "{method:.0}{version:.0}{uid:.0}nb017-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
+    experiment.infra._uid_string = "{method:.0}{version:.0}{uid:.0}" + args.experiment_id.lower() + "-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
     (args.output / "resolved-config.yaml").write_text(
         yaml.safe_dump(experiment.model_dump(mode="json")), encoding="utf-8"
     )
     (args.output / "design.json").write_text(json.dumps({
         "baseline": "NB-015 (seen-participant/high-exposure comparison baseline)",
         "changed_factor": "new joint participant-and-image-held-out evaluation protocol",
-        "training": {"epochs": 5, "max_neuro_hours_per_epoch": 10},
+        "training": {"epochs": args.epochs, "max_neuro_hours_per_epoch": 10},
+        "review_epochs": [epoch for epoch in (20, args.epochs) if epoch <= args.epochs],
         "selection": "maximize val/batch_inv_norm_rank_mean; test disabled",
-        "checkpoint_policy": "full best and last checkpoints; validation runs every epoch, so last.ckpt represents the final evaluated training state",
+        "checkpoint_policy": "full best and callback-managed last checkpoints plus explicit final-training.ckpt after fit; use the named final checkpoint for the terminal state",
     }, indent=2) + "\n", encoding="utf-8")
 
     def event(name: str, **data) -> None:
@@ -211,7 +216,20 @@ def main() -> None:
     def fit(self, trainer, train_loader, valid_loader):
         if self.validate_before_training:
             trainer.validate(model=self._brain_module, dataloaders=[valid_loader])
-        return trainer.fit(model=self._brain_module, train_dataloaders=train_loader, val_dataloaders=valid_loader)
+        result = trainer.fit(model=self._brain_module, train_dataloaders=train_loader, val_dataloaders=valid_loader)
+        # Do not infer that ModelCheckpoint's ``last.ckpt`` is the terminal
+        # state: with the installed Lightning callback it may remain at the
+        # best validation epoch. Preserve the exact post-training state under a
+        # distinct name even when the final validation metric did not improve.
+        checkpoint = next(
+            (callback for callback in trainer.callbacks if isinstance(callback, ModelCheckpoint)), None
+        )
+        if checkpoint is None or checkpoint.dirpath is None:
+            raise RuntimeError("Training completed but no checkpoint directory is available")
+        final_path = Path(checkpoint.dirpath) / "final-training.ckpt"
+        trainer.save_checkpoint(str(final_path), weights_only=False)
+        event("final_training_checkpoint", path=str(final_path), step=trainer.global_step)
+        return result
 
     def skip_test(self, loaders, best_model_path):
         return {"test_skipped": True}
