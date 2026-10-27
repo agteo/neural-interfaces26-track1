@@ -24,6 +24,9 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-011 | Xu2025Alljoined | 33 | completed | validation rank 0.513081; test skipped | investigate (narrow gate pass) | [Understanding NB-011](17-understanding-nb011-results.md) |
 | NB-012 | Xu2025Alljoined | 33 | completed | 4.5000% (200-image gallery) | reject frozen probe | [Understanding NB-012](18-understanding-nb012-results.md) |
 | NB-013 | Xu2025Alljoined | 34 | completed | 10.4000% (200-image gallery) | investigate; strong replication | [Understanding NB-013](20-understanding-nb013-results.md) |
+| NB-014 | Xu2025Alljoined | 34 | completed | validation rank 0.581472; test skipped | reject low-LR continuation gate | [NB-014 record](../experiments/configs/NB-014.md) |
+| NB-015 | Xu2025Alljoined | 35 | completed | 13.1500% (200-image gallery) | promote high-exposure comparison baseline | [Understanding NB-015](21-understanding-nb015-results.md) |
+| NB-016 | Xu2025Alljoined | 33 | planned | validation-only REVE fine-tuning gate | selective final-block adaptation | [NB-016 record](../experiments/configs/NB-016.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -68,6 +71,15 @@ this GPU. NB-011 narrowly passed its frozen-probe validation-only gate, but the
 matched 40-epoch confirmation NB-012 reached 4.5000% subject-aggregated Top-5
 on the same 200-image gallery used by NB-009. It therefore rejects this frozen
 REVE probe against the current high-exposure EEGNet setting.
+
+NB-014 reset optimizer, learning-rate schedule, and trainer progress while
+starting from NB-013's selected model weights. It made a small validation gain
+but missed its predeclared practical margin, so its continuation recipe is
+rejected without a test evaluation. NB-015 is now the seed-35 high-exposure
+replication that completes the comparable three-seed EEGNet series. NB-015
+completed at 13.1500%, producing a high-exposure three-seed mean of 11.5083%.
+This recipe is now the frozen comparison baseline; NB-016 is a validation-only
+test of selective REVE fine-tuning.
 
 The post-NB-005 findings and next steps are collected in
 [Post-NB-005 findings and next steps](12-post-nb005-findings-and-next-steps.md).

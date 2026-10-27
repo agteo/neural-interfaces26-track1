@@ -98,8 +98,16 @@ NB-010's frozen-REVE readiness smoke test completed successfully. NB-011 then
 narrowly passed its separate frozen-REVE validation gate, but the matched
 NB-012 confirmation reached 4.50% Top-5 versus NB-009 EEGNet's 10.975% on the
 same 200-image gallery. NB-013 then replicated the high-exposure EEGNet result
-at 10.40% on seed 34. Reject this frozen-probe REVE setting. Next replicate
-the same EEGNet setting on seed 35 before pursuing a different modeling change.
+at 10.40% on seed 34. Reject this frozen-probe REVE setting. Before using a
+third seed, NB-014 asks one cheap, validation-only question: can NB-013's
+selected weights benefit from a fresh five-epoch low-learning-rate phase? It
+rejected that recipe: validation rose only `0.0005659`, below the predeclared
+`0.001` margin. NB-015 then completed the seed-35 replication at 13.1500%
+Top-5, yielding a three-seed high-exposure mean of 11.5083%. Freeze this recipe
+as the comparison baseline. NB-016 now runs a validation-only selective REVE
+fine-tuning gate: adapt the final transformer block and the retrieval head,
+while retaining the other 21 pretrained blocks. Do not reuse the public test
+gallery to choose this new REVE method.
 The
 plain-language rationale and the later LoRA/full-fine-tuning decision ladder
 are in [`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).

@@ -162,7 +162,14 @@ its five-epoch validation-only gate at 0.513081, but NB-012's full frozen-REVE
 confirmation reached 0.0450000 Top-5 compared with NB-009's 0.1097500 on the
 same 200-image gallery. NB-013 then closely replicated the high-exposure
 EEGNet result at 0.1040000 Top-5 on model seed 34. Reject frozen REVE linear
-probing and next replicate high-exposure EEGNet on seed 35. The agreed
+probing. NB-014 completed its fresh, low-learning-rate continuation gate and
+made only a `0.0005659` validation-rank gain, below its predeclared `0.001`
+margin; reject that recipe without inspecting test. NB-015 completed the
+high-exposure EEGNet seed-35 replication at 13.1500% Top-5. Across seeds
+33/34/35, this recipe averages 11.5083% with 1.4505 percentage points sample
+SD, so freeze it as the comparison baseline. NB-016 now tests selective REVE
+fine-tuning: only REVE's final transformer block and retrieval head train,
+while 21/22 pretrained blocks remain frozen. The agreed
 plain-language REVE decision path,
 submission constraints, and deferred opportunities are recorded in
 [`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).
