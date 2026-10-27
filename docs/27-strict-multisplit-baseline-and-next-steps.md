@@ -56,10 +56,21 @@ gain of 0.50 percentage points on the paired first strict split.
 
 This is promising but not yet a promoted model change. One seed and one
 participant/image split cannot distinguish a repeatable gain from ordinary
-split or seed variation. NB-032 is the predeclared replication: it keeps the
-same 24-sample mask and model seed 33, but uses the second strict split already
-defined by NB-026/NB-027. The decision will use its same validation-only,
-full-gallery result; reserved test partitions remain untouched.
+split or seed variation.
+
+## NB-032 complete; NB-033 decides the replication
+
+NB-032 repeated the 24-sample mask on the second strict split with the same
+model/data seed as NB-026. It safely resumed after a hardware interruption at
+epoch 4 / step 2,815 and completed all 30 epochs / 16,890 updates. Its best
+callback proxy was 0.5627516, only 0.0004207 above NB-026's unmasked 0.5623308.
+That small proxy difference is not evidence of a replicated retrieval gain.
+
+NB-033 is the deciding no-training pass. It evaluates NB-032's exact hashed
+`selected.ckpt` on only the same two held-out validation participants and their
+200-image gallery, with the same mask active. Its subject-aggregated Top-5
+must be compared only with paired unmasked NB-027's 4.75%. The reserved test
+loader remains untouched.
 
 ## Checkpoint provenance improvement
 
@@ -70,12 +81,19 @@ the NB-019/NB-031 retrieval measurements, which evaluated the exact files
 recorded in their provenance, but it makes epoch labels alone unsafe evidence
 of selection.
 
-Starting with NB-032, the strict runner uses unique checkpoint filenames,
-makes an immutable `selected.ckpt` copy of the callback-selected file, and
-writes `selected-checkpoint-provenance.json`. That record reconciles the
-callback score, checkpoint state, matching validation event, and SHA-256 hash.
+NB-032's new provenance audit exposed that unique names alone did not solve the
+underlying issue: its callback score belongs to validation step 14,638, while
+the serialized selected file records step 14,075. NB-033 therefore evaluates
+the exact checksum-recorded physical file and does not claim the callback epoch
+as its weight state.
 
-## Higher-upside branch after this ablation
+For future strict training, the runner saves a candidate checkpoint at every
+training-epoch boundary and selects the candidate paired to the validation
+event at the same global step. This produces an explicit model/metric pairing,
+preserves the full-state `last.ckpt` for recovery, and fails loudly if the
+selection cannot be reconciled.
+
+## Higher-upside branch: the other track
 
 The next major research branch should combine a stronger learned EEG
 representation with source-side, subject-invariant training. Cross-subject
@@ -92,6 +110,13 @@ Use strict full-gallery milestones to manage that branch:
 - 20% Top-5: replicate on both development splits before investing further;
 - 30% Top-5: prioritize submission-compatible packaging and deeper robustness
   work.
+
+The 70% ambition remains a north-star target, not a forecast. With one GPU,
+the two tracks run sequentially: finish NB-033 first, then begin one
+stronger-encoder smoke test and promote it to a 30-epoch run only if it is
+technically viable. Do not spend more runs tuning mask sizes; whether NB-033
+is positive or negative, the next training branch should pursue the larger
+representation and subject-transfer opportunity.
 
 These are practical decision milestones, not forecasts or competition
 thresholds. Keep the reserved public test partitions untouched until a

@@ -90,16 +90,18 @@ The next steps are:
    NB-028/NB-029 completed its exact-manifest model-seed-34 repetition at
    5.750% Top-5. NB-030/NB-031 then ran the controlled pre-stimulus zero-mask
    ablation on the first strict split, reaching 6.25% Top-5 versus its paired
-   5.75% baseline. Keep this as `investigate` and replicate it on the second
-   strict split before a larger representation/subject-transfer branch.
+   5.75% baseline. NB-032 completed its second-split training replication but
+   moved the batch-rank proxy only from 0.5623308 to 0.5627516. Keep it as
+   `investigate`; NB-033's full-gallery validation decides the mask before the
+   larger representation/subject-transfer branch.
 
 After these diagnostics, compare one modeling change at a time:
 
-1. NB-032: replicate NB-030's 24-sample pre-stimulus zero mask on the existing
-   second strict split. Keep the 32-by-120 input, preprocessing, model seed,
-   optimizer and exposure fixed; decide with validation-only full-gallery
-   retrieval before promoting or rejecting the mask.
-2. A contract-compatible stronger representation plus source-side
+1. NB-033: evaluate NB-032's exact retained masked checkpoint on the second
+   strict 200-image validation gallery. This is no training; compare only with
+   paired unmasked NB-027's 4.75% Top-5.
+2. **High-upside track:** a contract-compatible stronger spatial-temporal EEG
+   representation plus source-side
    subject-invariant training. Do not assume a test-time subject-alignment
    algorithm is legal: Track 1 batches can mix participants and state cannot
    persist across prediction calls.
@@ -224,10 +226,12 @@ descriptive, not evidence that one split is intrinsically harder. NB-030/031
 then tested whether leading pre-stimulus samples impair transfer while keeping
 the same 120-sample input and every other strict seed-33 setting fixed. Its
 validation-only full-gallery score was 6.25%, versus NB-019's paired 5.75%; it
-is a one-split signal, not a conclusion. NB-032 now replicates it on the second
-strict split. The reserved test partitions stay untouched. Future modeling
-changes must be judged on full-gallery validation and, if they survive seed
-replication, on both development splits.
+is a one-split signal, not a conclusion. NB-032 completed the second-split
+training replication after a safe resume, but its batch-rank proxy gain over
+NB-026 is only 0.0004207. NB-033 now measures the exact masked checkpoint by
+full-gallery validation. After that one short evaluation, use the GPU for the
+high-upside stronger-encoder/subject-transfer track rather than further
+mask-only tuning. The reserved test partitions stay untouched.
 See [the audit](audits/matched-baseline-2026-10-25.md).
 
 NB-006 launch preparation exposed a Windows path-length failure before training,

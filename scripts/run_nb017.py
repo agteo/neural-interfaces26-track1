@@ -371,6 +371,25 @@ def main() -> None:
             self.started = time.perf_counter()
 
         def on_train_epoch_end(self, trainer, module):
+            # Snapshot the trained weights before the following validation.
+            # The ensuing validation event has the same global step, so this
+            # produces a one-to-one, inspectable model/metric pairing without
+            # relying on Lightning's delayed ModelCheckpoint bookkeeping.
+            checkpoint = next(
+                (item for item in trainer.callbacks if isinstance(item, ModelCheckpoint)), None
+            )
+            if checkpoint is None or checkpoint.dirpath is None:
+                raise RuntimeError("Cannot save candidate snapshot without a checkpoint directory")
+            candidates = Path(checkpoint.dirpath) / "candidates"
+            candidates.mkdir(parents=True, exist_ok=True)
+            candidate_path = candidates / f"candidate-step={trainer.global_step:05d}.ckpt"
+            trainer.save_checkpoint(str(candidate_path), weights_only=False)
+            event(
+                "candidate_checkpoint",
+                path=str(candidate_path), epoch=trainer.current_epoch,
+                step=trainer.global_step,
+                sha256=_sha256(candidate_path),
+            )
             event("epoch", epoch=trainer.current_epoch, step=trainer.global_step,
                   elapsed_s=time.perf_counter() - self.started,
                   lr=trainer.optimizers[0].param_groups[0]["lr"])
@@ -450,40 +469,40 @@ def main() -> None:
             val_dataloaders=valid_loader,
             ckpt_path=None if args.resume is None else str(args.resume),
         )
-        # Do not infer that ModelCheckpoint's ``last.ckpt`` is the terminal
-        # state: with the installed Lightning callback it may remain at the
-        # best validation epoch. Preserve the exact post-training state under a
-        # distinct name even when the final validation metric did not improve.
+        # Select a snapshot whose weights were saved immediately before the
+        # validation pass that measured its score. The installed callback can
+        # serialize an epoch/step one validation behind its reported score.
         checkpoint = next(
             (callback for callback in trainer.callbacks if isinstance(callback, ModelCheckpoint)), None
         )
         if checkpoint is None or checkpoint.dirpath is None:
             raise RuntimeError("Training completed but no checkpoint directory is available")
-        selected_path = Path(checkpoint.best_model_path)
-        if not selected_path.is_file():
-            raise RuntimeError("Training completed but the callback-selected checkpoint is missing")
-        selected_copy = Path(checkpoint.dirpath) / "selected.ckpt"
-        shutil.copy2(selected_path, selected_copy)
-        selected_state = torch.load(selected_path, map_location="cpu", weights_only=False)
-        selected_score = float(checkpoint.best_model_score)
+        candidate_dir = Path(checkpoint.dirpath) / "candidates"
         validation_events = []
         events_path = args.output / "events.jsonl"
         if events_path.is_file():
             for line in events_path.read_text(encoding="utf-8").splitlines():
                 candidate = json.loads(line)
                 value = candidate.get("metrics", {}).get("val/batch_inv_norm_rank_mean")
-                if value is not None:
-                    validation_events.append((abs(float(value) - selected_score), candidate))
+                if value is None or candidate.get("step", 0) <= 0:
+                    continue
+                path = candidate_dir / f"candidate-step={candidate['step']:05d}.ckpt"
+                if path.is_file():
+                    validation_events.append((float(value), candidate, path))
         if not validation_events:
-            raise RuntimeError("Cannot reconcile selected checkpoint: no validation metric events found")
-        _, selected_event = min(validation_events, key=lambda item: item[0])
-        if abs(float(selected_event["metrics"]["val/batch_inv_norm_rank_mean"]) - selected_score) > 1e-8:
-            raise RuntimeError("Cannot reconcile selected checkpoint score with a validation event")
+            raise RuntimeError("Cannot select checkpoint: no validation event has a matching candidate snapshot")
+        selected_score, selected_event, selected_path = max(validation_events, key=lambda item: item[0])
+        selected_copy = Path(checkpoint.dirpath) / "selected.ckpt"
+        shutil.copy2(selected_path, selected_copy)
+        selected_state = torch.load(selected_path, map_location="cpu", weights_only=False)
+        if selected_state["global_step"] != selected_event["step"]:
+            raise RuntimeError("Candidate checkpoint global step does not match its validation event")
         provenance = {
             "selected_path": str(selected_path),
             "selected_copy": str(selected_copy),
             "selected_sha256": _sha256(selected_path),
-            "callback_best_score": selected_score,
+            "selection_policy": "max validation rank among pre-validation candidate snapshots",
+            "selected_score": selected_score,
             "checkpoint_state": {
                 "epoch": selected_state["epoch"], "global_step": selected_state["global_step"],
             },
@@ -491,10 +510,8 @@ def main() -> None:
                 "epoch": selected_event["epoch"], "step": selected_event["step"],
                 "score": selected_event["metrics"]["val/batch_inv_norm_rank_mean"],
             },
-            "state_matches_event": (
-                selected_state["epoch"] == selected_event["epoch"]
-                and selected_state["global_step"] == selected_event["step"]
-            ),
+            "state_matches_event_step": selected_state["global_step"] == selected_event["step"],
+            "callback_best_score": None if checkpoint.best_model_score is None else float(checkpoint.best_model_score),
         }
         (args.output / "selected-checkpoint-provenance.json").write_text(
             json.dumps(provenance, indent=2) + "\n", encoding="utf-8"

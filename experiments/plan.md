@@ -60,8 +60,8 @@ participant/image-held-out evaluation before promoting a transfer model.
 |---|---|---|
 | Prerequisite | NB-006 instrumented control, then seed-33 exposure comparison | curves and actual exposure support an interpretable budget decision |
 | Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
-| 1 | NB-032 pre-stimulus zero-mask replication | the same 24-sample mask improves the paired second-split full-gallery validation result without changing input shape or preprocessing |
-| 2 | stronger representation plus source-side subject-transfer training | it improves full-gallery validation on both development splits and its inference obeys the independent, stateless Track 1 prediction contract |
+| 1 | NB-033 no-training full-gallery retrieval | the exact NB-032 masked checkpoint exceeds paired NB-027's 4.75% Top-5 on the second strict split |
+| 2 | high-upside stronger spatial-temporal representation plus source-side subject-transfer training | it clears a technical smoke test, then improves full-gallery validation on both development splits while obeying the independent, stateless Track 1 prediction contract |
 | 3 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
 | 4 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |
 

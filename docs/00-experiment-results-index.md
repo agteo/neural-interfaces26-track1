@@ -38,6 +38,12 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-025 | Xu2025Alljoined | 33 | completed | 5.5000% (200-image validation gallery) | reject 5% zero-mask channel-dropout recipe | [NB-025 record](../experiments/configs/NB-025.md) |
 | NB-026 | Xu2025Alljoined | 33 | completed | validation rank 0.562331; test skipped | investigate; full-gallery validation completed in NB-027 | [NB-026 record](../experiments/configs/NB-026.md) |
 | NB-027 | Xu2025Alljoined | 33 | completed | 4.7500% (second 200-image validation gallery) | investigate; replicate model seed on second split | [NB-027 record](../experiments/configs/NB-027.md) |
+| NB-028 | Xu2025Alljoined | 34 | completed | validation rank 0.565153; test skipped | investigate; full-gallery validation completed in NB-029 | [NB-028 record](../experiments/configs/NB-028.md) |
+| NB-029 | Xu2025Alljoined | 34 | completed | 5.7500% (second 200-image validation gallery) | investigate; second baseline seed series complete | [NB-029 record](../experiments/configs/NB-029.md) |
+| NB-030 | Xu2025Alljoined | 33 | completed | validation rank 0.568142; test skipped | investigate; full-gallery validation completed in NB-031 | [NB-030 record](../experiments/configs/NB-030.md) |
+| NB-031 | Xu2025Alljoined | 33 | completed | 6.2500% (first strict validation gallery) | investigate; replicate on second split | [NB-031 record](../experiments/configs/NB-031.md) |
+| NB-032 | Xu2025Alljoined | 33 | completed | validation rank 0.562752; test skipped | investigate; full-gallery validation pending in NB-033 | [NB-032 record](../experiments/configs/NB-032.md) |
+| NB-033 | Xu2025Alljoined | 33 | planned | pending | validation-only decision for NB-032 | [NB-033 record](../experiments/configs/NB-033.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -121,9 +127,13 @@ replication and validation-only retrieval evaluation on that exact manifest at
 5.7500% Top-5. The paired second-split mean is therefore 5.2500%. NB-030/031
 then tested a controlled pre-stimulus zero mask on the first split and reached
 6.2500% Top-5 versus its paired 5.7500% baseline. It remains `investigate`:
-NB-032 will replicate the same mask on the second strict split before any
-promotion. See `docs/27-strict-multisplit-baseline-and-next-steps.md` for the
-reconciled multi-split record.
+NB-032 completed its second-split masked training run, including a safe
+same-artifact resume. Its batch proxy moved only from 0.5623308 to 0.5627516,
+which is not a retrieval result. NB-033 is the predeclared validation-only,
+full-gallery evaluation of NB-032's exact selected checkpoint; it alone decides
+whether the mask replicated. After it, start the separate stronger
+representation and source-side subject-transfer branch rather than continuing
+small mask variations. See `docs/27-strict-multisplit-baseline-and-next-steps.md`.
 
 ## Sources of truth
 
@@ -139,8 +149,8 @@ Use these repository files at different levels of detail:
 - `docs/19-training-and-learning-rates-primer.md`: a plain-language guide to
   training, checkpoints, learning-rate schedules, and our experiment setup; and
 - `docs/27-strict-multisplit-baseline-and-next-steps.md`: strict multi-split
-  EEGNet evidence, the NB-030/NB-031 pre-stimulus result, and its replication
-  plan; and
+  EEGNet evidence, the NB-032/NB-033 replication decision, and the high-upside
+  representation/subject-transfer track; and
 - `experiments/direction.md`: current strategy and next experiment; and
 - `experiments/plan.md`: ordered execution plan.
 
