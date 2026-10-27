@@ -93,6 +93,25 @@ For a one-seed score, normally choose `investigate`, not `promote`, unless the
 run only verifies mechanics. Promotion of a modeling change generally requires
 comparable multi-seed or held-out-setting evidence.
 
+## Interruption-safe training
+
+Every new launcher that trains model parameters must support safe interruption
+recovery. It must retain a full-state `last.ckpt` at epoch boundaries and offer
+both `--resume <checkpoint>` and a no-training `--resume ... --check-only`
+preflight. The preflight verifies the full Lightning state (model, optimizer,
+scheduler, epoch, and global step) and the persisted split/experiment identity.
+
+Resume in the original artifact directory unless a launcher intentionally
+implements a documented fresh-artifact continuation. Do not overwrite the
+original resolved configuration or split manifest. Restore through
+`trainer.fit(..., ckpt_path=...)`; skip any preliminary validation that would
+otherwise run before the checkpoint is restored. Record the resumed checkpoint,
+epoch, and step in the artifact log.
+
+Validation-only retrieval scripts do not need `--resume`, because they do not
+perform optimizer updates; they should instead be repeatable from an explicit
+source-checkpoint argument.
+
 ## Completion
 
 After changes, run:

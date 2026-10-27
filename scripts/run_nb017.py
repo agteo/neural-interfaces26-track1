@@ -174,6 +174,8 @@ def build_manifest(source: Path, split_seed: int = DEFAULT_SPLIT_SEED) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Fresh artifact directory")
+    parser.add_argument("--resume", type=Path,
+                        help="Resume a retained full-state last.ckpt in its existing artifact directory")
     parser.add_argument("--check-only", action="store_true", help="Build and audit the split; do not train")
     parser.add_argument("--epochs", type=int, default=5, help="Training epochs for this predeclared launcher")
     parser.add_argument("--model-seed", type=int, default=33, help="Model initialization seed")
@@ -201,6 +203,25 @@ def main() -> None:
         raise ValueError(
             f"--pre-stimulus-mask-samples must be in [0, {EXPECTED_TIME_SAMPLES})"
         )
+    resume_root = None
+    resume_state = None
+    if args.resume is not None:
+        args.resume = args.resume.resolve()
+        if not args.resume.is_file():
+            raise FileNotFoundError(f"Resume checkpoint does not exist: {args.resume}")
+        # Strict launchers keep checkpoints under <artifact>/runs/<uid>/.
+        resume_root = args.resume.parent.parent.parent
+        required = (resume_root / "split-manifest.json", resume_root / "design.json")
+        if not all(path.is_file() for path in required):
+            raise RuntimeError("--resume checkpoint is not in a recognized strict-run artifact root")
+        if args.output is None:
+            args.output = resume_root
+        elif args.output.resolve() != resume_root:
+            raise RuntimeError("--resume may only write into the checkpoint's existing artifact directory")
+        resume_state = torch.load(args.resume, map_location="cpu", weights_only=False)
+        missing = {"epoch", "global_step", "optimizer_states", "lr_schedulers"}.difference(resume_state)
+        if missing:
+            raise RuntimeError(f"Resume checkpoint lacks full trainer state: {sorted(missing)}")
     repo = Path(__file__).resolve().parents[1]
     source = repo.parent / "cache/name=Xu2025Alljoined-b7782d64/cache/data/__exca_no_input__-3a94afcb.parquet"
     if not source.is_file():
@@ -226,6 +247,10 @@ def main() -> None:
             raise RuntimeError("New split reuses the prior validation participants")
         if split["validation_images"] == prior_split["validation_images"]:
             raise RuntimeError("New split reuses the prior validation image gallery")
+    if resume_root is not None:
+        recorded_manifest = json.loads((resume_root / "split-manifest.json").read_text(encoding="utf-8"))
+        if manifest != recorded_manifest:
+            raise RuntimeError("Generated split does not match the existing resume artifact manifest")
     if args.pre_stimulus_mask_samples:
         probe = torch.ones(1, 32, EXPECTED_TIME_SAMPLES)
         masked_probe = PreStimulusZeroMask(args.pre_stimulus_mask_samples)(probe)
@@ -243,16 +268,24 @@ def main() -> None:
                 "masked_interval_s": [-0.2, 0.0],
                 "policy": "post-preprocessing; train, validation, and retrieval; shape preserved",
             }, indent=2))
+        if resume_state is not None:
+            print(
+                f"Resume checkpoint valid: epoch {resume_state['epoch']}, "
+                f"step {resume_state['global_step']}."
+            )
         print(f"{args.experiment_id} split preflight passed; no training started.")
         return
     if args.output is None:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         args.output = repo.parent / "results" / args.experiment_id / stamp
     args.output = args.output.resolve()
-    if args.output.exists():
+    if resume_root is None and args.output.exists():
         raise RuntimeError(f"Refusing to overwrite existing output: {args.output}")
-    args.output.mkdir(parents=True)
-    (args.output / "split-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    if resume_root is None:
+        args.output.mkdir(parents=True)
+        (args.output / "split-manifest.json").write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+        )
     log = (args.output / "training.log").open("a", encoding="utf-8", buffering=1)
     sys.stdout, sys.stderr = TeeStream(sys.stdout, log), TeeStream(sys.stderr, log)
     print(f"{args.experiment_id} artifacts: {args.output}", flush=True)
@@ -288,10 +321,11 @@ def main() -> None:
     experiment = Experiment(**config)
     identity = json.dumps(experiment.model_dump(mode="json"), sort_keys=True)
     experiment.infra._uid_string = "{method:.0}{version:.0}{uid:.0}" + args.experiment_id.lower() + "-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
-    (args.output / "resolved-config.yaml").write_text(
-        yaml.safe_dump(experiment.model_dump(mode="json")), encoding="utf-8"
-    )
-    (args.output / "design.json").write_text(json.dumps({
+    if resume_root is None:
+        (args.output / "resolved-config.yaml").write_text(
+            yaml.safe_dump(experiment.model_dump(mode="json")), encoding="utf-8"
+        )
+        (args.output / "design.json").write_text(json.dumps({
         "baseline": args.design_baseline,
         "changed_factor": (
             "post-preprocessing leading-sample zero mask on every forward pass"
@@ -326,7 +360,7 @@ def main() -> None:
         },
         "selection": "maximize val/batch_inv_norm_rank_mean; test disabled",
         "checkpoint_policy": "full best and callback-managed last checkpoints plus explicit final-training.ckpt after fit; use the named final checkpoint for the terminal state",
-    }, indent=2) + "\n", encoding="utf-8")
+        }, indent=2) + "\n", encoding="utf-8")
 
     def event(name: str, **data) -> None:
         with (args.output / "events.jsonl").open("a", encoding="utf-8") as handle:
@@ -398,9 +432,24 @@ def main() -> None:
                 expected_channels_per_32_channel_example=32 * args.channel_dropout_p,
                 policy="training-only; whole channel constant across window; zero mask",
             )
-        if self.validate_before_training:
+        # Let ``trainer.fit(..., ckpt_path=...)`` restore the model and trainer
+        # state before its next validation. A preliminary validation here would
+        # otherwise evaluate freshly initialized weights on a resume.
+        if self.validate_before_training and args.resume is None:
             trainer.validate(model=self._brain_module, dataloaders=[valid_loader])
-        result = trainer.fit(model=self._brain_module, train_dataloaders=train_loader, val_dataloaders=valid_loader)
+        if args.resume is not None:
+            event(
+                "resume",
+                checkpoint=str(args.resume),
+                checkpoint_epoch=resume_state["epoch"],
+                checkpoint_step=resume_state["global_step"],
+            )
+        result = trainer.fit(
+            model=self._brain_module,
+            train_dataloaders=train_loader,
+            val_dataloaders=valid_loader,
+            ckpt_path=None if args.resume is None else str(args.resume),
+        )
         # Do not infer that ModelCheckpoint's ``last.ckpt`` is the terminal
         # state: with the installed Lightning callback it may remain at the
         # best validation epoch. Preserve the exact post-training state under a
