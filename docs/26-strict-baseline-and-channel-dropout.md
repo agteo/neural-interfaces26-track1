@@ -36,15 +36,30 @@ dropout, exposure (30 epochs and ten window-hours per epoch), and
 checkpoint-selection policy fixed. It deliberately has no short performance
 gate: regularization can improve generalization while slowing early learning.
 
-## How it will be judged
+## Result of the first setting
 
-Batch validation rank continues to select the checkpoint, exactly as in the
-baseline, but it is not the success criterion. A separate full-gallery,
-validation-only retrieval run will compare the selected checkpoint with the
-paired seed-33 baseline of 5.75% Top-5. A promising one-seed result must then
-be repeated with model seeds 34 and 35. If it survives those replications, the
-next question is an additional predeclared participant split—not more tuning on
-the same two validation people.
+Batch validation rank selected the checkpoint, but the deciding full-gallery,
+validation-only result was **5.50% Top-5**. That is 0.25 percentage points
+below the paired no-dropout seed-33 baseline of 5.75%, and its
+subject-aggregated mean inverse normalized rank was also lower (0.6003 versus
+0.6093). We therefore reject this specific 5% zero-mask recipe without seed
+34/35 replications. This does not reject all channel-dropout variants or prove
+why the transfer gap exists.
+
+The next step is the unchanged EEGNet baseline on a second predeclared strict
+participant/image split. That will show whether the original three-seed result
+is particular to the first two validation participants before more augmentation
+tuning is considered.
+
+## Second development split
+
+NB-026/027 completed the unchanged seed-33 baseline on a new strict manifest:
+validation participants Xu2025Alljoined/10 and /8, rather than /3 and /4. Its
+full-gallery Top-5 was **4.75%**—still above the 2.5% random reference, but
+below the first split's 5.50–6.25% three-seed range. One seed cannot establish
+whether this difference reflects a harder participant/image split or ordinary
+model-seed variation. NB-028 therefore changes only model seed to 34 while
+asserting the exact NB-026 manifest, before we choose further model changes.
 
 ## What a late best epoch does and does not say
 

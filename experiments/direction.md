@@ -83,8 +83,11 @@ The next steps are:
    validation rank is not itself a final full-gallery transfer score. NB-020
    and its corresponding NB-021 retrieval evaluation reproduced the signal at
    5.5000% Top-5 for model seed 34, close to NB-019 seed 33's 5.7500%. NB-023
-   completed seed 35 at 6.2500%, freezing a three-seed strict baseline. NB-024
-   now tests one controlled 5% training-only whole-channel-dropout hypothesis.
+   completed seed 35 at 6.2500%, freezing a three-seed strict baseline. NB-025
+   rejected the tested 5% training-only whole-channel zero-mask recipe (5.50%
+   versus its paired no-mask 5.75%). NB-027 measured the unchanged baseline
+   on a second predeclared strict participant/image split at 4.750% Top-5.
+   NB-028 now repeats that exact second manifest with model seed 34.
 
 After these diagnostics, compare one modeling change at a time:
 
@@ -197,10 +200,15 @@ three use one fixed two-participant validation partition. NB-024 now tests a
 single hypothesis: independently zero each of 32 channels with probability
 0.05 after preprocessing during training only, while keeping the manifest,
 optimizer, model dropout, exposure, and checkpoint-selection policy fixed.
-It receives the same separate validation-only full-gallery evaluation. If a
-candidate survives seed replication, the next robustness check is a
-predeclared additional development-participant split, while the reserved test
-partition stays untouched.
+It received the same separate validation-only full-gallery evaluation but
+reached 5.50%, below the paired no-mask 5.75%, so this 5% zero-mask recipe is
+rejected without further seed runs. NB-027 established the unchanged baseline
+on a predeclared additional development-participant split at 4.75% Top-5,
+above chance but below the first split's three-seed range. NB-028 now holds its
+manifest fixed and changes only model seed to 34, separating model-seed
+variation from development-split sensitivity. The reserved test partition stays
+untouched. Future modeling changes must be judged on full-gallery validation
+and, if they survive seed replication, on both development splits.
 See [the audit](audits/matched-baseline-2026-10-25.md).
 
 NB-006 launch preparation exposed a Windows path-length failure before training,

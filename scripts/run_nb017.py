@@ -25,7 +25,8 @@ from joint_holdout import JointParticipantImageHoldout  # registers the transfor
 from run_nb002 import _install_windows_resource_shim
 
 
-SPLIT_SEED = 33
+DEFAULT_SPLIT_SEED = 33
+DEFAULT_DATA_SEED = 33
 VALIDATION_GALLERY_SIZE = 200
 
 
@@ -75,7 +76,7 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build_manifest(source: Path) -> dict:
+def build_manifest(source: Path, split_seed: int = DEFAULT_SPLIT_SEED) -> dict:
     """Construct a fully materialized deterministic split from cached metadata."""
     events = pd.read_parquet(source)
     images = events.loc[
@@ -85,7 +86,7 @@ def build_manifest(source: Path) -> dict:
     subjects = np.asarray(sorted(images["subject"].dropna().unique()))
     if len(subjects) != 20:
         raise RuntimeError(f"Expected 20 Xu2025 participants, found {len(subjects)}")
-    rng = np.random.default_rng(SPLIT_SEED)
+    rng = np.random.default_rng(split_seed)
     shuffled_subjects = subjects.copy()
     rng.shuffle(shuffled_subjects)
     train_subjects = sorted(shuffled_subjects[:16].tolist())
@@ -116,7 +117,7 @@ def build_manifest(source: Path) -> dict:
         "purpose": "joint participant-and-image-held-out EEGNet transfer baseline",
         "source_metadata": str(source.resolve()),
         "source_metadata_sha256": _sha256(source),
-        "seed": SPLIT_SEED,
+        "seed": split_seed,
         "split": {
             "train_subjects": train_subjects,
             "validation_subjects": validation_subjects,
@@ -141,10 +142,16 @@ def main() -> None:
     parser.add_argument("--check-only", action="store_true", help="Build and audit the split; do not train")
     parser.add_argument("--epochs", type=int, default=5, help="Training epochs for this predeclared launcher")
     parser.add_argument("--model-seed", type=int, default=33, help="Model initialization seed")
+    parser.add_argument("--split-seed", type=int, default=DEFAULT_SPLIT_SEED,
+                        help="Seed used only to construct the participant/image manifest")
+    parser.add_argument("--data-seed", type=int, default=DEFAULT_DATA_SEED,
+                        help="DataLoader shuffle/order seed; separate from the split seed")
     parser.add_argument("--channel-dropout-p", type=float, default=0.0,
                         help="Whole-channel mask probability applied during training only")
     parser.add_argument("--manifest-reference", type=Path,
                         help="Existing manifest that must exactly match the generated split")
+    parser.add_argument("--must-differ-from-manifest", type=Path,
+                        help="Existing manifest whose validation people and images must differ")
     parser.add_argument("--experiment-id", default="NB-017", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.epochs < 1:
@@ -155,7 +162,7 @@ def main() -> None:
     source = repo.parent / "cache/name=Xu2025Alljoined-b7782d64/cache/data/__exca_no_input__-3a94afcb.parquet"
     if not source.is_file():
         raise FileNotFoundError(f"Cached Xu2025 metadata not found: {source}")
-    manifest = build_manifest(source)
+    manifest = build_manifest(source, split_seed=args.split_seed)
     manifest_reference = args.manifest_reference.resolve() if args.manifest_reference else None
     if manifest_reference is not None:
         if not manifest_reference.is_file():
@@ -163,6 +170,19 @@ def main() -> None:
         expected_manifest = json.loads(manifest_reference.read_text(encoding="utf-8"))
         if manifest != expected_manifest:
             raise RuntimeError("Generated split does not exactly match --manifest-reference")
+    different_manifest = (
+        args.must_differ_from_manifest.resolve() if args.must_differ_from_manifest else None
+    )
+    if different_manifest is not None:
+        if not different_manifest.is_file():
+            raise FileNotFoundError(f"Comparison manifest does not exist: {different_manifest}")
+        prior_manifest = json.loads(different_manifest.read_text(encoding="utf-8"))
+        prior_split = prior_manifest["split"]
+        split = manifest["split"]
+        if split["validation_subjects"] == prior_split["validation_subjects"]:
+            raise RuntimeError("New split reuses the prior validation participants")
+        if split["validation_images"] == prior_split["validation_images"]:
+            raise RuntimeError("New split reuses the prior validation image gallery")
     if args.check_only:
         print(json.dumps(manifest["audit"], indent=2))
         print(f"{args.experiment_id} split preflight passed; no training started.")
@@ -190,7 +210,7 @@ def main() -> None:
     config["infra"]["mode"] = "retry"
     config["infra"]["cluster"] = None
     config["seed"] = args.model_seed
-    config["data"]["seed"] = SPLIT_SEED
+    config["data"]["seed"] = args.data_seed
     config["data"]["num_workers"] = 0
     config["data"]["prefetch_factor"] = None
     config["data"]["persistent_workers"] = False
@@ -223,12 +243,17 @@ def main() -> None:
             "epochs": args.epochs,
             "max_neuro_hours_per_epoch": 10,
             "model_seed": args.model_seed,
+            "split_seed": args.split_seed,
+            "data_seed": args.data_seed,
             "channel_dropout_p": args.channel_dropout_p,
             "channel_dropout_expected_channels_per_example": 32 * args.channel_dropout_p,
         },
         "review_epochs": [epoch for epoch in (20, args.epochs) if epoch <= args.epochs],
         "manifest_reference": None if manifest_reference is None else {
             "path": str(manifest_reference), "sha256": _sha256(manifest_reference)
+        },
+        "must_differ_from_manifest": None if different_manifest is None else {
+            "path": str(different_manifest), "sha256": _sha256(different_manifest)
         },
         "selection": "maximize val/batch_inv_norm_rank_mean; test disabled",
         "checkpoint_policy": "full best and callback-managed last checkpoints plus explicit final-training.ckpt after fit; use the named final checkpoint for the terminal state",

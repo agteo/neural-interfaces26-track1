@@ -34,7 +34,10 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-021 | Xu2025Alljoined | 34 | completed | 5.5000% (200-image validation gallery) | investigate; seed-35 replication next | [Understanding NB-020/NB-021](25-understanding-nb020-nb021-results.md) |
 | NB-022 | Xu2025Alljoined | 35 | completed | validation rank 0.575938; test skipped | investigate; full-gallery validation completed in NB-023 | [NB-022 record](../experiments/configs/NB-022.md) |
 | NB-023 | Xu2025Alljoined | 35 | completed | 6.2500% (200-image validation gallery) | investigate; three-seed strict baseline frozen | [Understanding strict baseline and channel dropout](26-strict-baseline-and-channel-dropout.md) |
-| NB-024 | Xu2025Alljoined | 33 | planned | full-gallery validation follows training | 5% training-only whole-channel dropout | [NB-024 record](../experiments/configs/NB-024.md) |
+| NB-024 | Xu2025Alljoined | 33 | completed | validation rank 0.554628; test skipped | reject after NB-025 retrieval | [NB-024 record](../experiments/configs/NB-024.md) |
+| NB-025 | Xu2025Alljoined | 33 | completed | 5.5000% (200-image validation gallery) | reject 5% zero-mask channel-dropout recipe | [NB-025 record](../experiments/configs/NB-025.md) |
+| NB-026 | Xu2025Alljoined | 33 | completed | validation rank 0.562331; test skipped | investigate; full-gallery validation completed in NB-027 | [NB-026 record](../experiments/configs/NB-026.md) |
+| NB-027 | Xu2025Alljoined | 33 | completed | 4.7500% (second 200-image validation gallery) | investigate; replicate model seed on second split | [NB-027 record](../experiments/configs/NB-027.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -107,6 +110,14 @@ NB-024 tests one explicitly limited hypothesis: 5% training-only whole-channel
 dropout, with the same manifest and 30-epoch budget. Its selected checkpoint
 will be judged by a separate full-gallery validation evaluation, not by batch
 rank alone.
+
+NB-025 completed that evaluation: the tested 5% training-only whole-channel
+zero-mask recipe reached 5.5000% Top-5, below its paired no-mask seed-33
+baseline of 5.7500%. It is rejected without seed replication. NB-027 then
+measured the unchanged baseline on the second predeclared participant/image
+split at 4.7500% Top-5. That is above chance but below the first split's
+three-seed range, so seed 34 now repeats the exact second-split manifest
+before we judge split sensitivity or compare model changes across splits.
 
 ## Sources of truth
 
