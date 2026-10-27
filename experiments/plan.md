@@ -60,7 +60,7 @@ participant/image-held-out evaluation before promoting a transfer model.
 |---|---|---|
 | Prerequisite | NB-006 instrumented control, then seed-33 exposure comparison | curves and actual exposure support an interpretable budget decision |
 | Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
-| 1 | EEGNet versus frozen REVE probe | it first passes the REVE readiness smoke test and validation-only gate, then improves comparable held-out results across seeds or adds complementary errors for an ensemble |
+| 1 | NB-017 joint participant/image-held-out EEGNet screen | manifest verifies zero participant and image overlap; test remains reserved |
 | 2 | EEGNet regularization/augmentation | it improves held-out metrics across more than one seed |
 | 3 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
 | 4 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |
@@ -104,13 +104,12 @@ selected weights benefit from a fresh five-epoch low-learning-rate phase? It
 rejected that recipe: validation rose only `0.0005659`, below the predeclared
 `0.001` margin. NB-015 then completed the seed-35 replication at 13.1500%
 Top-5, yielding a three-seed high-exposure mean of 11.5083%. Freeze this recipe
-as the comparison baseline. NB-016 now runs a validation-only selective REVE
-fine-tuning gate: adapt the final transformer block and the retrieval head,
-while retaining the other 21 pretrained blocks. Do not reuse the public test
-gallery to choose this new REVE method.
-The
-plain-language rationale and the later LoRA/full-fine-tuning decision ladder
-are in [`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).
+as the comparison baseline. NB-016 completed its validation-only selective
+REVE fine-tuning gate at validation rank 0.5146240, below its predeclared
+0.5160809 threshold. Reject and park REVE rather than tuning it further on the
+shared public split. NB-017 now establishes the stricter EEGNet transfer
+baseline: 16 train, two validation, and two test participants with three
+disjoint image galleries. It validates every epoch and disables its test phase.
 
 ## Submission discipline
 

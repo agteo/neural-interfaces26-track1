@@ -26,7 +26,8 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-013 | Xu2025Alljoined | 34 | completed | 10.4000% (200-image gallery) | investigate; strong replication | [Understanding NB-013](20-understanding-nb013-results.md) |
 | NB-014 | Xu2025Alljoined | 34 | completed | validation rank 0.581472; test skipped | reject low-LR continuation gate | [NB-014 record](../experiments/configs/NB-014.md) |
 | NB-015 | Xu2025Alljoined | 35 | completed | 13.1500% (200-image gallery) | promote high-exposure comparison baseline | [Understanding NB-015](21-understanding-nb015-results.md) |
-| NB-016 | Xu2025Alljoined | 33 | planned | validation-only REVE fine-tuning gate | selective final-block adaptation | [NB-016 record](../experiments/configs/NB-016.md) |
+| NB-016 | Xu2025Alljoined | 33 | completed | validation rank 0.514624; test skipped | reject selective fine-tuning | [Understanding NB-016](22-understanding-nb016-results.md) |
+| NB-017 | Xu2025Alljoined | 33 | planned | validation-only joint-holdout EEGNet screen | establish transfer baseline | [NB-017 record](../experiments/configs/NB-017.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -78,8 +79,9 @@ but missed its predeclared practical margin, so its continuation recipe is
 rejected without a test evaluation. NB-015 is now the seed-35 high-exposure
 replication that completes the comparable three-seed EEGNet series. NB-015
 completed at 13.1500%, producing a high-exposure three-seed mean of 11.5083%.
-This recipe is now the frozen comparison baseline; NB-016 is a validation-only
-test of selective REVE fine-tuning.
+This recipe is now the frozen comparison baseline. NB-016's selective REVE
+fine-tuning gate missed its predeclared margin and is rejected; the active next
+step is NB-017's joint participant-and-image-held-out EEGNet baseline.
 
 The post-NB-005 findings and next steps are collected in
 [Post-NB-005 findings and next steps](12-post-nb005-findings-and-next-steps.md).

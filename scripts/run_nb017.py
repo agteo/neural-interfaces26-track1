@@ -1,0 +1,234 @@
+"""NB-017: EEGNet screen with disjoint participants and image galleries.
+
+This is a fresh evaluation baseline, not a direct score comparison to NB-015.
+It uses 16 train participants and images, two validation participants and a
+separate 200-image validation gallery, and two test participants with the
+public 200-image test gallery.  The test loader is deliberately disabled.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from joint_holdout import JointParticipantImageHoldout  # registers the transform
+from run_nb002 import _install_windows_resource_shim
+
+
+SPLIT_SEED = 33
+MODEL_SEED = 33
+VALIDATION_GALLERY_SIZE = 200
+
+
+class TeeStream:
+    def __init__(self, console, log):
+        self.console, self.log = console, log
+
+    def write(self, text):
+        self.console.write(text)
+        self.log.write(text)
+        self.log.flush()
+        return len(text)
+
+    def flush(self):
+        self.console.flush()
+        self.log.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.console, name)
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def build_manifest(source: Path) -> dict:
+    """Construct a fully materialized deterministic split from cached metadata."""
+    events = pd.read_parquet(source)
+    images = events.loc[
+        (events["type"] == "Image") & events["label"].isin(["stim_train", "stim_test"]),
+        ["subject", "filepath", "label"],
+    ].copy()
+    subjects = np.asarray(sorted(images["subject"].dropna().unique()))
+    if len(subjects) != 20:
+        raise RuntimeError(f"Expected 20 Xu2025 participants, found {len(subjects)}")
+    rng = np.random.default_rng(SPLIT_SEED)
+    shuffled_subjects = subjects.copy()
+    rng.shuffle(shuffled_subjects)
+    train_subjects = sorted(shuffled_subjects[:16].tolist())
+    validation_subjects = sorted(shuffled_subjects[16:18].tolist())
+    test_subjects = sorted(shuffled_subjects[18:].tolist())
+    train_stimuli = np.asarray(sorted(images.loc[images.label == "stim_train", "filepath"].unique()))
+    test_images = sorted(images.loc[images.label == "stim_test", "filepath"].unique().tolist())
+    if len(train_stimuli) != 16540 or len(test_images) != 200:
+        raise RuntimeError(f"Unexpected gallery sizes: train={len(train_stimuli)}, test={len(test_images)}")
+    validation_images = sorted(rng.choice(train_stimuli, size=VALIDATION_GALLERY_SIZE, replace=False).tolist())
+    validation_set = set(validation_images)
+    train_images = sorted(set(train_stimuli) - validation_set)
+
+    assignments = {
+        "train": images.subject.isin(train_subjects) & images.filepath.isin(train_images),
+        "val": images.subject.isin(validation_subjects) & images.filepath.isin(validation_images),
+        "test": images.subject.isin(test_subjects) & images.filepath.isin(test_images),
+    }
+    image_sets = {"train": set(train_images), "val": validation_set, "test": set(test_images)}
+    subject_sets = {
+        "train": set(train_subjects), "val": set(validation_subjects), "test": set(test_subjects),
+    }
+    for first, second in (("train", "val"), ("train", "test"), ("val", "test")):
+        if image_sets[first] & image_sets[second] or subject_sets[first] & subject_sets[second]:
+            raise RuntimeError(f"{first}/{second} holdout overlap detected")
+    return {
+        "schema_version": 1,
+        "purpose": "joint participant-and-image-held-out EEGNet transfer baseline",
+        "source_metadata": str(source.resolve()),
+        "source_metadata_sha256": _sha256(source),
+        "seed": SPLIT_SEED,
+        "split": {
+            "train_subjects": train_subjects,
+            "validation_subjects": validation_subjects,
+            "test_subjects": test_subjects,
+            "train_images": train_images,
+            "validation_images": validation_images,
+            "test_images": test_images,
+        },
+        "audit": {
+            "expected_image_events": {name: int(mask.sum()) for name, mask in assignments.items()},
+            "subjects": {name: len(values) for name, values in subject_sets.items()},
+            "images": {name: len(values) for name, values in image_sets.items()},
+            "overlap": {"participants": 0, "images": 0},
+            "discarded_image_events": int(len(images) - sum(mask.sum() for mask in assignments.values())),
+        },
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, help="Fresh artifact directory")
+    parser.add_argument("--check-only", action="store_true", help="Build and audit the split; do not train")
+    args = parser.parse_args()
+    repo = Path(__file__).resolve().parents[1]
+    source = repo.parent / "cache/name=Xu2025Alljoined-b7782d64/cache/data/__exca_no_input__-3a94afcb.parquet"
+    if not source.is_file():
+        raise FileNotFoundError(f"Cached Xu2025 metadata not found: {source}")
+    manifest = build_manifest(source)
+    if args.check_only:
+        print(json.dumps(manifest["audit"], indent=2))
+        print("NB-017 split preflight passed; no training started.")
+        return
+    if args.output is None:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        args.output = repo.parent / "results/NB-017" / stamp
+    args.output = args.output.resolve()
+    if args.output.exists():
+        raise RuntimeError(f"Refusing to overwrite existing output: {args.output}")
+    args.output.mkdir(parents=True)
+    (args.output / "split-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    log = (args.output / "training.log").open("a", encoding="utf-8", buffering=1)
+    sys.stdout, sys.stderr = TeeStream(sys.stdout, log), TeeStream(sys.stderr, log)
+    print(f"NB-017 artifacts: {args.output}", flush=True)
+
+    _install_windows_resource_shim()
+    import yaml
+    from lightning.pytorch.callbacks import Callback, ModelCheckpoint
+    from neuralbench.main import Experiment
+
+    source_run = next((repo.parent / "results/neuralbench.main.Experiment.run,1").glob("*be64beec"))
+    config = yaml.safe_load((source_run / "config.yaml").read_text())
+    config["infra"]["folder"] = str(args.output / "runs")
+    config["infra"]["mode"] = "retry"
+    config["infra"]["cluster"] = None
+    config["seed"] = MODEL_SEED
+    config["data"]["seed"] = SPLIT_SEED
+    config["data"]["num_workers"] = 0
+    config["data"]["prefetch_factor"] = None
+    config["data"]["persistent_workers"] = False
+    config["data"]["study"]["steps"]["split"] = JointParticipantImageHoldout(
+        manifest_path=args.output / "split-manifest.json"
+    )
+    config["trainer_config"]["n_epochs"] = 5
+    config["trainer_config"]["patience"] = 10
+    config["trainer_config"]["enable_progress_bar"] = True
+    config["trainer_config"]["log_every_n_steps"] = 20
+    config["max_neuro_hours_per_epoch"] = 10
+    config["validate_before_training"] = True
+    config["delete_checkpoints_on_exit"] = False
+    config["wandb_config"] = None
+    config["csv_config"] = {"name": "curves", "version": 0, "flush_logs_every_n_steps": 1}
+
+    experiment = Experiment(**config)
+    identity = json.dumps(experiment.model_dump(mode="json"), sort_keys=True)
+    experiment.infra._uid_string = "{method:.0}{version:.0}{uid:.0}nb017-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
+    (args.output / "resolved-config.yaml").write_text(
+        yaml.safe_dump(experiment.model_dump(mode="json")), encoding="utf-8"
+    )
+    (args.output / "design.json").write_text(json.dumps({
+        "baseline": "NB-015 (seen-participant/high-exposure comparison baseline)",
+        "changed_factor": "new joint participant-and-image-held-out evaluation protocol",
+        "training": {"epochs": 5, "max_neuro_hours_per_epoch": 10},
+        "selection": "maximize val/batch_inv_norm_rank_mean; test disabled",
+        "checkpoint_policy": "full best and last checkpoints; validation runs every epoch, so last.ckpt represents the final evaluated training state",
+    }, indent=2) + "\n", encoding="utf-8")
+
+    def event(name: str, **data) -> None:
+        with (args.output / "events.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"event": name, "utc": datetime.now(timezone.utc).isoformat(), **data}) + "\n")
+
+    class Audit(Callback):
+        def on_train_epoch_start(self, trainer, module):
+            self.started = time.perf_counter()
+
+        def on_train_epoch_end(self, trainer, module):
+            event("epoch", epoch=trainer.current_epoch, step=trainer.global_step,
+                  elapsed_s=time.perf_counter() - self.started,
+                  lr=trainer.optimizers[0].param_groups[0]["lr"])
+
+        def on_validation_epoch_end(self, trainer, module):
+            metrics = {key: float(value.item()) for key, value in trainer.callback_metrics.items() if value.numel() == 1}
+            event("validation", epoch=trainer.current_epoch, step=trainer.global_step, metrics=metrics)
+
+    old_setup, old_fit, old_test = Experiment.setup_trainer, Experiment.fit, Experiment._test
+
+    def setup(self, is_test=False, limit_train_batches=None):
+        trainer = old_setup(self, is_test=is_test, limit_train_batches=limit_train_batches)
+        if not is_test:
+            trainer.check_val_every_n_epoch = 1
+            for callback in trainer.callbacks:
+                if isinstance(callback, ModelCheckpoint):
+                    callback.save_weights_only = False
+                    callback.save_last = True
+            trainer.callbacks.insert(0, Audit())
+        return trainer
+
+    def fit(self, trainer, train_loader, valid_loader):
+        if self.validate_before_training:
+            trainer.validate(model=self._brain_module, dataloaders=[valid_loader])
+        return trainer.fit(model=self._brain_module, train_dataloaders=train_loader, val_dataloaders=valid_loader)
+
+    def skip_test(self, loaders, best_model_path):
+        return {"test_skipped": True}
+
+    Experiment.setup_trainer, Experiment.fit, Experiment._test = setup, fit, skip_test
+    try:
+        result = experiment.run()
+        (args.output / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+        checksums = {str(path): _sha256(path) for path in args.output.rglob("*.ckpt")}
+        (args.output / "status.json").write_text(json.dumps({"status": "completed", "result": result,
+            "checkpoints": checksums}, indent=2), encoding="utf-8")
+    except BaseException as exc:
+        (args.output / "status.json").write_text(json.dumps({"status": "failed", "error": repr(exc)}, indent=2), encoding="utf-8")
+        raise
+    finally:
+        Experiment.setup_trainer, Experiment.fit, Experiment._test = old_setup, old_fit, old_test
+
+
+if __name__ == "__main__":
+    main()

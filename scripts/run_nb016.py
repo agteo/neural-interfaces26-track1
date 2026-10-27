@@ -217,6 +217,18 @@ def main() -> None:
     def fit(self, trainer, train_loader, valid_loader):
         result = old_fit(self, trainer, train_loader, valid_loader)
         trainer.validate(model=self._brain_module, dataloaders=[valid_loader], verbose=True)
+        # A manual validation pass is outside Lightning's scheduled validation
+        # loop, so ModelCheckpoint does not see it.  Preserve the exact model
+        # state evaluated here under an unambiguous name.  Do not call it
+        # ``best``: selection remains an explicit decision in the gate record.
+        checkpoint = next(
+            (callback for callback in trainer.callbacks if isinstance(callback, ModelCheckpoint)), None
+        )
+        if checkpoint is None or checkpoint.dirpath is None:
+            raise RuntimeError("Manual final validation completed but no checkpoint directory is available")
+        final_path = Path(checkpoint.dirpath) / "final-validation.ckpt"
+        trainer.save_checkpoint(str(final_path), weights_only=False)
+        event("final_validation_checkpoint", path=str(final_path), step=trainer.global_step)
         return result
 
     def skip_test(self, loaders, best_model_path):

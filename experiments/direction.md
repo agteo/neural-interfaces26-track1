@@ -73,19 +73,22 @@ The next steps are:
    spending on another architecture. Replicate promising settings on seeds 34
    and 35; a single-seed diagnostic remains `investigate`.
 6. Establish a fresh EEGNet baseline with joint participant/image holdout before
-   the REVE comparison or any claim about sealed transfer.
+   any claim about sealed transfer. This is NB-017: a five-epoch,
+   validation-only screen with an explicit 16/2/2 participant partition and
+   three disjoint image galleries. Its public test partition remains reserved.
 
 After these diagnostics, compare one modeling change at a time:
 
-1. A frozen REVE foundation-model probe. NB-010 passed readiness and NB-011
-   narrowly passed its five-epoch gate, but the matched NB-012 confirmation
-   reached 4.50% versus NB-009 EEGNet's 10.975% on the same 200-image gallery.
-   Reject the frozen linear-probe setting for this protocol; a later REVE
-   experiment would need a materially different, separately justified method.
-2. EEGNet regularization or augmentation, such as channel dropout.
-3. Broader permitted public-data pretraining followed by Alljoined fine-tuning.
-4. A small ensemble only if component models make different errors and the
+1. EEGNet regularization or augmentation, such as channel dropout, only after
+   the joint-holdout baseline makes its failure modes measurable.
+2. Broader permitted public-data pretraining followed by Alljoined fine-tuning.
+3. A small ensemble only if component models make different errors and the
    combined model stays within the inference budget.
+
+Park REVE for now. NB-016's selective final-block fine-tuning increased its
+validation rank only from 0.5130809 to 0.5146240, below its predeclared
+0.5160809 gate. That is not enough evidence to spend more runs on this shared
+public split.
 
 Hold the dataset, split, seed list, metric, and training budget fixed whenever
 possible. A result that changes all of those at once is a new baseline, not a
@@ -167,14 +170,14 @@ made only a `0.0005659` validation-rank gain, below its predeclared `0.001`
 margin; reject that recipe without inspecting test. NB-015 completed the
 high-exposure EEGNet seed-35 replication at 13.1500% Top-5. Across seeds
 33/34/35, this recipe averages 11.5083% with 1.4505 percentage points sample
-SD, so freeze it as the comparison baseline. NB-016 now tests selective REVE
-fine-tuning: only REVE's final transformer block and retrieval head train,
-while 21/22 pretrained blocks remain frozen. The agreed
-plain-language REVE decision path,
-submission constraints, and deferred opportunities are recorded in
-[`reve-strategy-2026-10-25.md`](reve-strategy-2026-10-25.md).
-Establish joint participant/image holdout before promoting sealed-transfer
-performance; the existing split shares all 20 participants across partitions.
+SD, so freeze it as the comparison baseline. NB-016 completed its selective
+REVE fine-tuning gate: only REVE's final transformer block and retrieval head
+trained, while 21/22 pretrained blocks remained frozen. Its final validation
+rank was 0.5146240, below the predeclared 0.5160809 threshold, so reject and
+park the REVE branch. NB-017 is next: an EEGNet screen with a persisted joint
+participant/image holdout. Establish this baseline before promoting any
+sealed-transfer performance; the earlier public split shares all 20
+participants across partitions.
 See [the audit](audits/matched-baseline-2026-10-25.md).
 
 NB-006 launch preparation exposed a Windows path-length failure before training,
