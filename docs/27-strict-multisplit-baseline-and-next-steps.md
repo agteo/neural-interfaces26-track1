@@ -33,9 +33,9 @@ checkpoint. It reached 5.75% subject-aggregated Top-5, 1.25% Top-1, and
 only `loaders['val']`; its internal Lightning test-loop labels do not indicate
 that the reserved test loader was used.
 
-## Next controlled test: NB-030
+## Pre-stimulus ablation: NB-030 and NB-031
 
-NB-030 tests one input-alignment hypothesis. The official model input is a
+NB-030 tested one input-alignment hypothesis. The official model input is a
 one-second, 120-sample epoch spanning -0.2 to +0.8 seconds around image onset.
 Instead of shortening that input, it preserves all 120 samples and the existing
 baseline correction, filtering, scaling, and clipping. After preprocessing,
@@ -47,12 +47,33 @@ It is not a claim that the pre-stimulus segment is invalid, and it does not
 change model capacity, input dimensions, optimization, exposure, participants,
 or image galleries.
 
-NB-030 uses split seed 33 and model seed 33, making NB-018/NB-019 its paired
-baseline. It runs the full 30 epochs rather than a compressed short gate,
-because strict EEGNet learning improved materially after epoch five in earlier
-work. A selected checkpoint will receive the same separate full-gallery
-validation retrieval evaluation only if its training run completes. A promising
-result needs replication on the second strict split before promotion.
+NB-030 used split seed 33 and model seed 33, making NB-018/NB-019 its paired
+baseline. It completed all 30 epochs and selected a batch inverse normalized
+rank of 0.5681418, versus 0.5621660 for NB-018. NB-031 then evaluated NB-030's
+exact selected checkpoint on the same validation-only 200-image gallery. It
+reached 6.25% subject-aggregated Top-5, versus NB-019's 5.75%: an absolute
+gain of 0.50 percentage points on the paired first strict split.
+
+This is promising but not yet a promoted model change. One seed and one
+participant/image split cannot distinguish a repeatable gain from ordinary
+split or seed variation. NB-032 is the predeclared replication: it keeps the
+same 24-sample mask and model seed 33, but uses the second strict split already
+defined by NB-026/NB-027. The decision will use its same validation-only,
+full-gallery result; reserved test partitions remain untouched.
+
+## Checkpoint provenance improvement
+
+The historical strict runs exposed a bookkeeping limitation in NeuralBench's
+default checkpoint naming: the serialized checkpoint epoch/step can lag the
+validation event whose monitored score selected the file. This does not change
+the NB-019/NB-031 retrieval measurements, which evaluated the exact files
+recorded in their provenance, but it makes epoch labels alone unsafe evidence
+of selection.
+
+Starting with NB-032, the strict runner uses unique checkpoint filenames,
+makes an immutable `selected.ckpt` copy of the callback-selected file, and
+writes `selected-checkpoint-provenance.json`. That record reconciles the
+callback score, checkpoint state, matching validation event, and SHA-256 hash.
 
 ## Higher-upside branch after this ablation
 

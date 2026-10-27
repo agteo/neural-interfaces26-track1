@@ -118,9 +118,12 @@ measured the unchanged baseline on the second predeclared participant/image
 split at 4.7500% Top-5. That is above chance but below the first split's
 three-seed range. NB-028 and NB-029 completed the predeclared seed-34
 replication and validation-only retrieval evaluation on that exact manifest at
-5.7500% Top-5. The paired second-split mean is therefore 5.2500%; see
-`docs/27-strict-multisplit-baseline-and-next-steps.md` for the reconciled
-multi-split baseline and NB-030's next controlled ablation.
+5.7500% Top-5. The paired second-split mean is therefore 5.2500%. NB-030/031
+then tested a controlled pre-stimulus zero mask on the first split and reached
+6.2500% Top-5 versus its paired 5.7500% baseline. It remains `investigate`:
+NB-032 will replicate the same mask on the second strict split before any
+promotion. See `docs/27-strict-multisplit-baseline-and-next-steps.md` for the
+reconciled multi-split record.
 
 ## Sources of truth
 
@@ -136,7 +139,8 @@ Use these repository files at different levels of detail:
 - `docs/19-training-and-learning-rates-primer.md`: a plain-language guide to
   training, checkpoints, learning-rate schedules, and our experiment setup; and
 - `docs/27-strict-multisplit-baseline-and-next-steps.md`: strict multi-split
-  EEGNet evidence, the NB-028/NB-029 result, and the pre-stimulus-mask plan; and
+  EEGNet evidence, the NB-030/NB-031 pre-stimulus result, and its replication
+  plan; and
 - `experiments/direction.md`: current strategy and next experiment; and
 - `experiments/plan.md`: ordered execution plan.
 

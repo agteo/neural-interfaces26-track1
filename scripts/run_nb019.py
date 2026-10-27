@@ -14,9 +14,11 @@ import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from types import MethodType
 
 import joint_holdout  # noqa: F401 - registers manifest split for resolved config loading
 from run_nb002 import _install_windows_resource_shim
+from run_nb017 import EXPECTED_TIME_SAMPLES, PreStimulusZeroMask
 
 
 NB018_ROOT = Path(r"C:\Users\alext\Documents\BCI\results\NB-018\20261027T080236657268Z")
@@ -64,8 +66,14 @@ def main() -> None:
                         help="Artifact and internal experiment identifier")
     parser.add_argument("--output", type=Path, help="Fresh NB-019 artifact directory")
     parser.add_argument("--check-only", action="store_true", help="Validate sources; do not evaluate")
+    parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0,
+                        help="Leading preprocessed samples zeroed for every evaluation forward pass")
     args = parser.parse_args()
     checkpoint = args.checkpoint.resolve()
+    if not 0 <= args.pre_stimulus_mask_samples < EXPECTED_TIME_SAMPLES:
+        raise ValueError(
+            f"--pre-stimulus-mask-samples must be in [0, {EXPECTED_TIME_SAMPLES})"
+        )
     if not checkpoint.is_file():
         raise FileNotFoundError(f"Checkpoint does not exist: {checkpoint}")
     source_root = checkpoint.parents[2]
@@ -90,6 +98,13 @@ def main() -> None:
     if args.check_only:
         print(f"{args.experiment_id} source checkpoint valid: epoch {state['epoch']}, step {state['global_step']}")
         print(json.dumps({"manifest_audit": audit, "checkpoint_sha256": sha256(checkpoint)}, indent=2))
+        if args.pre_stimulus_mask_samples:
+            probe = PreStimulusZeroMask(args.pre_stimulus_mask_samples)
+            print(json.dumps({
+                "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
+                "expected_time_samples": probe.expected_time_samples,
+                "policy": "post-preprocessing; validation-only retrieval forward pass; shape preserved",
+            }, indent=2))
         print(f"{args.experiment_id} preflight passed; no evaluation started.")
         return
 
@@ -140,12 +155,28 @@ def main() -> None:
         "manifest_audit": audit,
         "loader_policy": "only loaders['val'] is passed to tester.test; loaders['test'] is never passed or evaluated",
         "gallery": "200 distinct validation images; two held-out validation participants",
+        "pre_stimulus_mask": {
+            "samples": args.pre_stimulus_mask_samples,
+            "expected_time_samples": EXPECTED_TIME_SAMPLES,
+            "policy": "post-preprocessing in every evaluation forward pass; shape preserved",
+        },
     }
     (args.output / "design.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
 
     old_test = Experiment._test
 
     def validation_full_retrieval(self, loaders, best_model_path):
+        assert self._brain_module is not None
+        if args.pre_stimulus_mask_samples:
+            temporal_mask = PreStimulusZeroMask(args.pre_stimulus_mask_samples)
+            original_forward_inputs = self._brain_module._forward_inputs
+
+            def masked_forward_inputs(module, batch):
+                inputs = original_forward_inputs(batch)
+                inputs[module._input_name] = temporal_mask(inputs[module._input_name])
+                return inputs
+
+            self._brain_module._forward_inputs = MethodType(masked_forward_inputs, self._brain_module)
         tester = self.setup_trainer(is_test=True)
         raw = dict(tester.test(self._brain_module, dataloaders=loaders["val"], ckpt_path=str(checkpoint))[0])
         # The framework calls this a test loop to attach its full-retrieval

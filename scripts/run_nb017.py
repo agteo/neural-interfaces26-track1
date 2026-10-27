@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import sys
 import time
 from types import MethodType
@@ -354,6 +355,13 @@ def main() -> None:
                 if isinstance(callback, ModelCheckpoint):
                     callback.save_weights_only = False
                     callback.save_last = True
+                    # NeuralBench's fixed ``best.ckpt`` name can make the
+                    # callback's selected score and serialized checkpoint
+                    # provenance ambiguous at late improvements. Unique names
+                    # retain the selected state without overwrite collisions.
+                    callback.filename = "selected-epoch={epoch:02d}-step={step:05d}"
+                    callback.auto_insert_metric_name = False
+                    callback.enable_version_counter = True
             trainer.callbacks.insert(0, Audit())
         return trainer
 
@@ -402,6 +410,47 @@ def main() -> None:
         )
         if checkpoint is None or checkpoint.dirpath is None:
             raise RuntimeError("Training completed but no checkpoint directory is available")
+        selected_path = Path(checkpoint.best_model_path)
+        if not selected_path.is_file():
+            raise RuntimeError("Training completed but the callback-selected checkpoint is missing")
+        selected_copy = Path(checkpoint.dirpath) / "selected.ckpt"
+        shutil.copy2(selected_path, selected_copy)
+        selected_state = torch.load(selected_path, map_location="cpu", weights_only=False)
+        selected_score = float(checkpoint.best_model_score)
+        validation_events = []
+        events_path = args.output / "events.jsonl"
+        if events_path.is_file():
+            for line in events_path.read_text(encoding="utf-8").splitlines():
+                candidate = json.loads(line)
+                value = candidate.get("metrics", {}).get("val/batch_inv_norm_rank_mean")
+                if value is not None:
+                    validation_events.append((abs(float(value) - selected_score), candidate))
+        if not validation_events:
+            raise RuntimeError("Cannot reconcile selected checkpoint: no validation metric events found")
+        _, selected_event = min(validation_events, key=lambda item: item[0])
+        if abs(float(selected_event["metrics"]["val/batch_inv_norm_rank_mean"]) - selected_score) > 1e-8:
+            raise RuntimeError("Cannot reconcile selected checkpoint score with a validation event")
+        provenance = {
+            "selected_path": str(selected_path),
+            "selected_copy": str(selected_copy),
+            "selected_sha256": _sha256(selected_path),
+            "callback_best_score": selected_score,
+            "checkpoint_state": {
+                "epoch": selected_state["epoch"], "global_step": selected_state["global_step"],
+            },
+            "matching_validation_event": {
+                "epoch": selected_event["epoch"], "step": selected_event["step"],
+                "score": selected_event["metrics"]["val/batch_inv_norm_rank_mean"],
+            },
+            "state_matches_event": (
+                selected_state["epoch"] == selected_event["epoch"]
+                and selected_state["global_step"] == selected_event["step"]
+            ),
+        }
+        (args.output / "selected-checkpoint-provenance.json").write_text(
+            json.dumps(provenance, indent=2) + "\n", encoding="utf-8"
+        )
+        event("selected_checkpoint", **provenance)
         final_path = Path(checkpoint.dirpath) / "final-training.ckpt"
         trainer.save_checkpoint(str(final_path), weights_only=False)
         event("final_training_checkpoint", path=str(final_path), step=trainer.global_step)
