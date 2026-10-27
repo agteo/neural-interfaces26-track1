@@ -13,6 +13,7 @@ import hashlib
 import json
 import sys
 import time
+from types import MethodType
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -28,6 +29,39 @@ from run_nb002 import _install_windows_resource_shim
 DEFAULT_SPLIT_SEED = 33
 DEFAULT_DATA_SEED = 33
 VALIDATION_GALLERY_SIZE = 200
+EXPECTED_TIME_SAMPLES = 120
+
+
+class PreStimulusZeroMask(nn.Module):
+    """Remove a fixed leading segment without changing the EEG input shape.
+
+    The Track 1 epoch has 120 samples spanning -0.2 to +0.8 seconds.  This is
+    deliberately applied after the dataset's existing preprocessing, to every
+    forward pass (train, validation, and retrieval), so it tests the value of
+    pre-stimulus signal without changing baseline correction or model shape.
+    """
+
+    def __init__(self, masked_samples: int, expected_time_samples: int = EXPECTED_TIME_SAMPLES):
+        super().__init__()
+        if not 0 <= masked_samples < expected_time_samples:
+            raise ValueError("Masked samples must be in [0, expected_time_samples)")
+        self.masked_samples = masked_samples
+        self.expected_time_samples = expected_time_samples
+
+    def forward(self, neuro: torch.Tensor) -> torch.Tensor:
+        if neuro.ndim != 3:
+            raise ValueError(
+                f"Expected EEG tensor shaped (batch, channels, time), got {tuple(neuro.shape)}"
+            )
+        if neuro.shape[-1] != self.expected_time_samples:
+            raise ValueError(
+                f"Expected {self.expected_time_samples} EEG time samples, got {neuro.shape[-1]}"
+            )
+        if self.masked_samples == 0:
+            return neuro
+        masked = neuro.clone()
+        masked[..., : self.masked_samples] = 0
+        return masked
 
 
 class ChannelDropout(nn.Module):
@@ -148,16 +182,24 @@ def main() -> None:
                         help="DataLoader shuffle/order seed; separate from the split seed")
     parser.add_argument("--channel-dropout-p", type=float, default=0.0,
                         help="Whole-channel mask probability applied during training only")
+    parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0,
+                        help="Leading preprocessed EEG samples set to zero in every forward pass")
     parser.add_argument("--manifest-reference", type=Path,
                         help="Existing manifest that must exactly match the generated split")
     parser.add_argument("--must-differ-from-manifest", type=Path,
                         help="Existing manifest whose validation people and images must differ")
     parser.add_argument("--experiment-id", default="NB-017", help=argparse.SUPPRESS)
+    parser.add_argument("--design-baseline", default="NB-017 joint-holdout baseline",
+                        help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.epochs < 1:
         raise ValueError("--epochs must be positive")
     if not 0.0 <= args.channel_dropout_p < 1.0:
         raise ValueError("--channel-dropout-p must be in [0, 1)")
+    if not 0 <= args.pre_stimulus_mask_samples < EXPECTED_TIME_SAMPLES:
+        raise ValueError(
+            f"--pre-stimulus-mask-samples must be in [0, {EXPECTED_TIME_SAMPLES})"
+        )
     repo = Path(__file__).resolve().parents[1]
     source = repo.parent / "cache/name=Xu2025Alljoined-b7782d64/cache/data/__exca_no_input__-3a94afcb.parquet"
     if not source.is_file():
@@ -183,8 +225,23 @@ def main() -> None:
             raise RuntimeError("New split reuses the prior validation participants")
         if split["validation_images"] == prior_split["validation_images"]:
             raise RuntimeError("New split reuses the prior validation image gallery")
+    if args.pre_stimulus_mask_samples:
+        probe = torch.ones(1, 32, EXPECTED_TIME_SAMPLES)
+        masked_probe = PreStimulusZeroMask(args.pre_stimulus_mask_samples)(probe)
+        if not (
+            torch.count_nonzero(masked_probe[..., : args.pre_stimulus_mask_samples]) == 0
+            and torch.equal(masked_probe[..., args.pre_stimulus_mask_samples :], probe[..., args.pre_stimulus_mask_samples :])
+        ):
+            raise RuntimeError("Pre-stimulus zero-mask preflight failed")
     if args.check_only:
         print(json.dumps(manifest["audit"], indent=2))
+        if args.pre_stimulus_mask_samples:
+            print(json.dumps({
+                "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
+                "expected_time_samples": EXPECTED_TIME_SAMPLES,
+                "masked_interval_s": [-0.2, 0.0],
+                "policy": "post-preprocessing; train, validation, and retrieval; shape preserved",
+            }, indent=2))
         print(f"{args.experiment_id} split preflight passed; no training started.")
         return
     if args.output is None:
@@ -234,10 +291,15 @@ def main() -> None:
         yaml.safe_dump(experiment.model_dump(mode="json")), encoding="utf-8"
     )
     (args.output / "design.json").write_text(json.dumps({
-        "baseline": "NB-015 (seen-participant/high-exposure comparison baseline)",
+        "baseline": args.design_baseline,
         "changed_factor": (
-            "training-only whole-channel dropout after preprocessing"
-            if args.channel_dropout_p else "new joint participant-and-image-held-out evaluation protocol"
+            "post-preprocessing leading-sample zero mask on every forward pass"
+            if args.pre_stimulus_mask_samples
+            else (
+                "training-only whole-channel dropout after preprocessing"
+                if args.channel_dropout_p
+                else "new joint participant-and-image-held-out evaluation protocol"
+            )
         ),
         "training": {
             "epochs": args.epochs,
@@ -247,6 +309,12 @@ def main() -> None:
             "data_seed": args.data_seed,
             "channel_dropout_p": args.channel_dropout_p,
             "channel_dropout_expected_channels_per_example": 32 * args.channel_dropout_p,
+            "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
+            "expected_time_samples": EXPECTED_TIME_SAMPLES,
+            "pre_stimulus_mask_policy": (
+                "zero first samples after existing preprocessing in train, validation, and retrieval"
+                if args.pre_stimulus_mask_samples else "disabled"
+            ),
         },
         "review_epochs": [epoch for epoch in (20, args.epochs) if epoch <= args.epochs],
         "manifest_reference": None if manifest_reference is None else {
@@ -290,10 +358,31 @@ def main() -> None:
         return trainer
 
     def fit(self, trainer, train_loader, valid_loader):
+        assert self._brain_module is not None
+        if args.pre_stimulus_mask_samples:
+            # ``BrainModule.augmentation`` runs only in training mode. Patch
+            # its input assembly instead so the same fixed leading segment is
+            # removed after existing preprocessing for train and evaluation.
+            # The mask preserves the original 32 x 120 shape.
+            temporal_mask = PreStimulusZeroMask(args.pre_stimulus_mask_samples)
+            original_forward_inputs = self._brain_module._forward_inputs
+
+            def masked_forward_inputs(module, batch):
+                inputs = original_forward_inputs(batch)
+                inputs[module._input_name] = temporal_mask(inputs[module._input_name])
+                return inputs
+
+            self._brain_module._forward_inputs = MethodType(masked_forward_inputs, self._brain_module)
+            event(
+                "pre_stimulus_zero_mask",
+                masked_samples=args.pre_stimulus_mask_samples,
+                expected_time_samples=EXPECTED_TIME_SAMPLES,
+                masked_interval_s=[-0.2, 0.0],
+                policy="post-preprocessing; train, validation, and retrieval; shape preserved",
+            )
         if args.channel_dropout_p:
             # ``BrainModule`` invokes its augmentation only in training mode,
             # after data preprocessing and before the model forward pass.
-            assert self._brain_module is not None
             self._brain_module.augmentation = ChannelDropout(args.channel_dropout_p)
             event(
                 "channel_dropout",

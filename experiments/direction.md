@@ -87,14 +87,24 @@ The next steps are:
    rejected the tested 5% training-only whole-channel zero-mask recipe (5.50%
    versus its paired no-mask 5.75%). NB-027 measured the unchanged baseline
    on a second predeclared strict participant/image split at 4.750% Top-5.
-   NB-028 now repeats that exact second manifest with model seed 34.
+   NB-028/NB-029 completed its exact-manifest model-seed-34 repetition at
+   5.750% Top-5. Freeze the multi-split baseline and run NB-030's controlled
+   pre-stimulus zero-mask ablation before a larger representation/subject-
+   transfer branch.
 
 After these diagnostics, compare one modeling change at a time:
 
-1. EEGNet regularization or augmentation, such as channel dropout, only after
-   the joint-holdout baseline makes its failure modes measurable.
-2. Broader permitted public-data pretraining followed by Alljoined fine-tuning.
-3. A small ensemble only if component models make different errors and the
+1. NB-030: keep the 32-by-120 input and existing preprocessing fixed, but zero
+   the leading 24 pre-stimulus samples after preprocessing in every forward
+   pass. Decide with paired full-gallery validation, then replicate a win on
+   the second split.
+2. A contract-compatible stronger representation plus source-side
+   subject-invariant training. Do not assume a test-time subject-alignment
+   algorithm is legal: Track 1 batches can mix participants and state cannot
+   persist across prediction calls.
+3. Broader permitted public-data pretraining only where the complete
+   provenance and reproducible inference path are retained.
+4. A small ensemble only if component models make different errors and the
    combined model stays within the inference budget.
 
 Park REVE for now. NB-016's selective final-block fine-tuning increased its
@@ -203,12 +213,16 @@ optimizer, model dropout, exposure, and checkpoint-selection policy fixed.
 It received the same separate validation-only full-gallery evaluation but
 reached 5.50%, below the paired no-mask 5.75%, so this 5% zero-mask recipe is
 rejected without further seed runs. NB-027 established the unchanged baseline
-on a predeclared additional development-participant split at 4.75% Top-5,
-above chance but below the first split's three-seed range. NB-028 now holds its
-manifest fixed and changes only model seed to 34, separating model-seed
-variation from development-split sensitivity. The reserved test partition stays
-untouched. Future modeling changes must be judged on full-gallery validation
-and, if they survive seed replication, on both development splits.
+on a predeclared additional development-participant split at 4.75% Top-5.
+NB-028 and NB-029 then held that exact manifest fixed and changed only the
+model seed to 34, reaching 5.75% Top-5. The second split's two-seed mean is
+5.25%; the first split's three-seed mean is 5.83%. This difference is
+descriptive, not evidence that one split is intrinsically harder. NB-030 now
+tests whether leading pre-stimulus samples impair transfer while keeping the
+same 120-sample input and every other strict seed-33 setting fixed. The
+reserved test partitions stay untouched. Future modeling changes must be judged
+on full-gallery validation and, if they survive seed replication, on both
+development splits.
 See [the audit](audits/matched-baseline-2026-10-25.md).
 
 NB-006 launch preparation exposed a Windows path-length failure before training,
