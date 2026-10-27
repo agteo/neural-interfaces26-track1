@@ -18,6 +18,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import torch
+from torch import nn
 
 from joint_holdout import JointParticipantImageHoldout  # registers the transform
 from run_nb002 import _install_windows_resource_shim
@@ -25,6 +27,30 @@ from run_nb002 import _install_windows_resource_shim
 
 SPLIT_SEED = 33
 VALIDATION_GALLERY_SIZE = 200
+
+
+class ChannelDropout(nn.Module):
+    """Zero whole EEG channels independently for every training example.
+
+    Input is expected to be ``(batch, channels, time)``. The mask is expanded
+    over time, so a selected channel is absent for the complete EEG window.
+    This module has no parameters and is invoked by ``BrainModule`` only while
+    that module is in training mode.
+    """
+
+    def __init__(self, probability: float):
+        super().__init__()
+        if not 0.0 < probability < 1.0:
+            raise ValueError("Channel dropout probability must be in (0, 1)")
+        self.probability = probability
+
+    def forward(self, neuro: torch.Tensor) -> torch.Tensor:
+        if neuro.ndim != 3:
+            raise ValueError(
+                f"Expected EEG tensor shaped (batch, channels, time), got {tuple(neuro.shape)}"
+            )
+        keep = torch.rand(neuro.shape[:2], device=neuro.device) >= self.probability
+        return neuro * keep.unsqueeze(-1).to(dtype=neuro.dtype)
 
 
 class TeeStream:
@@ -115,12 +141,16 @@ def main() -> None:
     parser.add_argument("--check-only", action="store_true", help="Build and audit the split; do not train")
     parser.add_argument("--epochs", type=int, default=5, help="Training epochs for this predeclared launcher")
     parser.add_argument("--model-seed", type=int, default=33, help="Model initialization seed")
+    parser.add_argument("--channel-dropout-p", type=float, default=0.0,
+                        help="Whole-channel mask probability applied during training only")
     parser.add_argument("--manifest-reference", type=Path,
                         help="Existing manifest that must exactly match the generated split")
     parser.add_argument("--experiment-id", default="NB-017", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.epochs < 1:
         raise ValueError("--epochs must be positive")
+    if not 0.0 <= args.channel_dropout_p < 1.0:
+        raise ValueError("--channel-dropout-p must be in [0, 1)")
     repo = Path(__file__).resolve().parents[1]
     source = repo.parent / "cache/name=Xu2025Alljoined-b7782d64/cache/data/__exca_no_input__-3a94afcb.parquet"
     if not source.is_file():
@@ -185,8 +215,17 @@ def main() -> None:
     )
     (args.output / "design.json").write_text(json.dumps({
         "baseline": "NB-015 (seen-participant/high-exposure comparison baseline)",
-        "changed_factor": "new joint participant-and-image-held-out evaluation protocol",
-        "training": {"epochs": args.epochs, "max_neuro_hours_per_epoch": 10, "model_seed": args.model_seed},
+        "changed_factor": (
+            "training-only whole-channel dropout after preprocessing"
+            if args.channel_dropout_p else "new joint participant-and-image-held-out evaluation protocol"
+        ),
+        "training": {
+            "epochs": args.epochs,
+            "max_neuro_hours_per_epoch": 10,
+            "model_seed": args.model_seed,
+            "channel_dropout_p": args.channel_dropout_p,
+            "channel_dropout_expected_channels_per_example": 32 * args.channel_dropout_p,
+        },
         "review_epochs": [epoch for epoch in (20, args.epochs) if epoch <= args.epochs],
         "manifest_reference": None if manifest_reference is None else {
             "path": str(manifest_reference), "sha256": _sha256(manifest_reference)
@@ -226,6 +265,17 @@ def main() -> None:
         return trainer
 
     def fit(self, trainer, train_loader, valid_loader):
+        if args.channel_dropout_p:
+            # ``BrainModule`` invokes its augmentation only in training mode,
+            # after data preprocessing and before the model forward pass.
+            assert self._brain_module is not None
+            self._brain_module.augmentation = ChannelDropout(args.channel_dropout_p)
+            event(
+                "channel_dropout",
+                probability=args.channel_dropout_p,
+                expected_channels_per_32_channel_example=32 * args.channel_dropout_p,
+                policy="training-only; whole channel constant across window; zero mask",
+            )
         if self.validate_before_training:
             trainer.validate(model=self._brain_module, dataloaders=[valid_loader])
         result = trainer.fit(model=self._brain_module, train_dataloaders=train_loader, val_dataloaders=valid_loader)

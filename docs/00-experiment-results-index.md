@@ -32,7 +32,9 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-019 | Xu2025Alljoined | 33 | completed | 5.7500% (200-image validation gallery) | investigate; replicate seed on identical manifest | [Understanding NB-019](24-understanding-nb019-results.md) |
 | NB-020 | Xu2025Alljoined | 34 | completed | validation rank 0.552763; test skipped | investigate; full-gallery validation completed in NB-021 | [NB-020 record](../experiments/configs/NB-020.md) |
 | NB-021 | Xu2025Alljoined | 34 | completed | 5.5000% (200-image validation gallery) | investigate; seed-35 replication next | [Understanding NB-020/NB-021](25-understanding-nb020-nb021-results.md) |
-| NB-022 | Xu2025Alljoined | 35 | planned | validation rank; test skipped | third strict same-manifest model-seed replication | [NB-022 record](../experiments/configs/NB-022.md) |
+| NB-022 | Xu2025Alljoined | 35 | completed | validation rank 0.575938; test skipped | investigate; full-gallery validation completed in NB-023 | [NB-022 record](../experiments/configs/NB-022.md) |
+| NB-023 | Xu2025Alljoined | 35 | completed | 6.2500% (200-image validation gallery) | investigate; three-seed strict baseline frozen | [Understanding strict baseline and channel dropout](26-strict-baseline-and-channel-dropout.md) |
+| NB-024 | Xu2025Alljoined | 33 | planned | full-gallery validation follows training | 5% training-only whole-channel dropout | [NB-024 record](../experiments/configs/NB-024.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -97,6 +99,14 @@ Their subject-aggregated Top-5 scores are 5.7500% (seed 33) and 5.5000%
 random reference. Their mean is 5.6250% with a 0.1768 percentage-point sample
 SD. This is encouraging two-seed evidence, not a promotion: NB-022 changes
 only the model seed to 35 and asserts an exact match to the NB-018 manifest.
+
+NB-023 completed that third seed at 6.2500% Top-5. The strict three-seed
+series is now 5.7500%, 5.5000%, and 6.2500% (mean 5.8333%, sample SD 0.3819
+percentage points) on the one fixed two-participant validation partition.
+NB-024 tests one explicitly limited hypothesis: 5% training-only whole-channel
+dropout, with the same manifest and 30-epoch budget. Its selected checkpoint
+will be judged by a separate full-gallery validation evaluation, not by batch
+rank alone.
 
 ## Sources of truth
 

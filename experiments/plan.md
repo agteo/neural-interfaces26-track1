@@ -60,8 +60,8 @@ participant/image-held-out evaluation before promoting a transfer model.
 |---|---|---|
 | Prerequisite | NB-006 instrumented control, then seed-33 exposure comparison | curves and actual exposure support an interpretable budget decision |
 | Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
-| 1 | NB-022 same-manifest seed replication | model seed 35 repeats NB-018 with an exact split-manifest assertion; use a separate full-gallery validation evaluation after validation selection |
-| 2 | EEGNet regularization/augmentation | it improves held-out metrics across more than one seed |
+| 1 | NB-024 mild whole-channel dropout | 5% training-only whole-channel masking repeats strict seed 33 for 30 epochs; decide with separate full-gallery validation, then replicate promising results on seeds 34/35 |
+| 2 | additional predeclared development-participant split | after a candidate survives seed replication, test whether its improvement carries to different unseen validation participants; reserved test remains untouched |
 | 3 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
 | 4 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |
 
