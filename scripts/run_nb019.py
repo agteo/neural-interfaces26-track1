@@ -8,6 +8,7 @@ The reserved test loader is never passed to Lightning.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import shutil
@@ -17,8 +18,15 @@ from pathlib import Path
 from types import MethodType
 
 import joint_holdout  # noqa: F401 - registers manifest split for resolved config loading
+import torch
+import torch.nn.functional as F
 from run_nb002 import _install_windows_resource_shim
-from run_nb017 import EXPECTED_TIME_SAMPLES, PreStimulusZeroMask, SourceSubjectAdversary
+from run_nb017 import (
+    EXPECTED_TIME_SAMPLES,
+    MultiPositiveInfoNCELoss,
+    PreStimulusZeroMask,
+    SourceSubjectAdversary,
+)
 
 
 NB018_ROOT = Path(r"C:\Users\alext\Documents\BCI\results\NB-018\20261027T080236657268Z")
@@ -70,6 +78,13 @@ def main() -> None:
                         help="Leading preprocessed samples zeroed for every evaluation forward pass")
     parser.add_argument("--subject-adversary-hidden-width", type=int,
                         help="Recreate this training-only 16-way adversary before strict checkpoint loading")
+    parser.add_argument("--objective", choices=("clip-single-positive", "multi-positive-infonce"),
+                        default="clip-single-positive",
+                        help="Loss module architecture expected by the source checkpoint")
+    parser.add_argument("--contrastive-temperature", type=float, default=0.07,
+                        help="Fixed temperature for --objective multi-positive-infonce")
+    parser.add_argument("--ensemble-checkpoint", type=Path,
+                        help="Second same-manifest checkpoint for normalized prediction averaging")
     args = parser.parse_args()
     checkpoint = args.checkpoint.resolve()
     if not 0 <= args.pre_stimulus_mask_samples < EXPECTED_TIME_SAMPLES:
@@ -78,8 +93,15 @@ def main() -> None:
         )
     if args.subject_adversary_hidden_width is not None and args.subject_adversary_hidden_width < 1:
         raise ValueError("--subject-adversary-hidden-width must be positive")
+    if args.contrastive_temperature <= 0:
+        raise ValueError("--contrastive-temperature must be positive")
     if not checkpoint.is_file():
         raise FileNotFoundError(f"Checkpoint does not exist: {checkpoint}")
+    ensemble_checkpoint = (
+        args.ensemble_checkpoint.resolve() if args.ensemble_checkpoint is not None else None
+    )
+    if ensemble_checkpoint is not None and not ensemble_checkpoint.is_file():
+        raise FileNotFoundError(f"Ensemble checkpoint does not exist: {ensemble_checkpoint}")
     source_root = checkpoint.parents[2]
     # ``resolved-config.yaml`` is a human-readable dump and alphabetically
     # reorders Chain steps. Use the run-time config saved by NeuralBench, whose
@@ -89,6 +111,18 @@ def main() -> None:
     if not source_config.is_file() or not source_manifest.is_file():
         raise FileNotFoundError("NB-018 run-time configuration and split manifest must accompany checkpoint")
     state = read_checkpoint(checkpoint)
+    ensemble_state = read_checkpoint(ensemble_checkpoint) if ensemble_checkpoint is not None else None
+    loss_state_keys = [key for key in state["state_dict"] if key.startswith("loss.")]
+    if args.objective == "multi-positive-infonce" and loss_state_keys:
+        raise ValueError(
+            "Multi-positive InfoNCE checkpoint unexpectedly contains loss parameters: "
+            f"{loss_state_keys}"
+        )
+    if args.objective == "clip-single-positive" and "loss.temperature" not in loss_state_keys:
+        raise ValueError(
+            "Checkpoint has no stock ClipLoss temperature parameter; pass "
+            "--objective multi-positive-infonce to rebuild its loss module before loading"
+        )
     adversary_keys = [key for key in state["state_dict"] if key.startswith("subject_adversary.")]
     if args.subject_adversary_hidden_width is None and adversary_keys:
         raise ValueError(
@@ -110,6 +144,28 @@ def main() -> None:
     audit = manifest.get("audit", {})
     if audit.get("overlap") != {"participants": 0, "images": 0}:
         raise ValueError("Refusing evaluation: source manifest does not prove zero split overlap")
+    ensemble_manifest = None
+    if ensemble_checkpoint is not None:
+        ensemble_root = ensemble_checkpoint.parents[2]
+        ensemble_manifest_path = ensemble_root / "split-manifest.json"
+        ensemble_config_path = ensemble_checkpoint.parent / "config.yaml"
+        if not ensemble_manifest_path.is_file() or not ensemble_config_path.is_file():
+            raise FileNotFoundError(
+                "Ensemble checkpoint must have its run-time config and split manifest alongside it"
+            )
+        ensemble_manifest = json.loads(ensemble_manifest_path.read_text(encoding="utf-8"))
+        if ensemble_manifest != manifest:
+            raise ValueError("Ensemble checkpoint does not use the exact same split manifest")
+        primary_model_keys = {
+            key: tuple(value.shape) for key, value in state["state_dict"].items()
+            if key.startswith("model.")
+        }
+        ensemble_model_keys = {
+            key: tuple(value.shape) for key, value in ensemble_state["state_dict"].items()
+            if key.startswith("model.")
+        }
+        if primary_model_keys != ensemble_model_keys:
+            raise ValueError("Ensemble checkpoint model state does not match the primary checkpoint")
     if args.check_only:
         print(f"{args.experiment_id} source checkpoint valid: epoch {state['epoch']}, step {state['global_step']}")
         print(json.dumps({"manifest_audit": audit, "checkpoint_sha256": sha256(checkpoint)}, indent=2))
@@ -127,6 +183,21 @@ def main() -> None:
                     "checkpoint_tensor_count": len(adversary_keys),
                     "evaluation_policy": "reconstructed for strict checkpoint loading only; never called or given identity input",
                 }
+            }, indent=2))
+        if args.objective == "multi-positive-infonce":
+            print(json.dumps({
+                "objective": args.objective,
+                "temperature": args.contrastive_temperature,
+                "checkpoint_loss_state_keys": loss_state_keys,
+                "evaluation_policy": "reconstruct parameter-free objective module before strict checkpoint loading",
+            }, indent=2))
+        if ensemble_checkpoint is not None:
+            print(json.dumps({
+                "ensemble_checkpoint": str(ensemble_checkpoint),
+                "ensemble_checkpoint_sha256": sha256(ensemble_checkpoint),
+                "ensemble_checkpoint_epoch": ensemble_state["epoch"],
+                "ensemble_checkpoint_step": ensemble_state["global_step"],
+                "policy": "L2-normalize each prediction, average, then L2-normalize; validation only",
             }, indent=2))
         print(f"{args.experiment_id} preflight passed; no evaluation started.")
         return
@@ -188,6 +259,20 @@ def main() -> None:
             "hidden_width": args.subject_adversary_hidden_width,
             "policy": "reconstructed only to load checkpoint state; not called in evaluation and receives no identity input",
         },
+        "objective": {
+            "name": args.objective,
+            "temperature": args.contrastive_temperature if args.objective == "multi-positive-infonce" else None,
+            "checkpoint_loss_state_keys": loss_state_keys,
+            "policy": "reconstructed before strict state loading; loss is evaluated for logged test loss only",
+        },
+        "ensemble": None if ensemble_checkpoint is None else {
+            "checkpoint": str(ensemble_checkpoint),
+            "checkpoint_sha256": sha256(ensemble_checkpoint),
+            "checkpoint_epoch": ensemble_state["epoch"],
+            "checkpoint_step": ensemble_state["global_step"],
+            "manifest_sha256": sha256(ensemble_checkpoint.parents[2] / "split-manifest.json"),
+            "policy": "L2-normalize each prediction, arithmetic mean, L2-normalize ensemble; no trainable parameters or state",
+        },
     }
     (args.output / "design.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
 
@@ -195,6 +280,13 @@ def main() -> None:
 
     def validation_full_retrieval(self, loaders, best_model_path):
         assert self._brain_module is not None
+        if args.objective == "multi-positive-infonce":
+            # NB-043 replaced stock ClipLoss with a parameter-free loss
+            # module. It must be recreated before strict Lightning state
+            # loading, even though retrieval itself uses model predictions.
+            self._brain_module.loss = MultiPositiveInfoNCELoss(
+                temperature=args.contrastive_temperature
+            )
         if args.subject_adversary_hidden_width is not None:
             # The classifier is unused by model_forward but must be registered
             # before Lightning restores a checkpoint that was trained with it.
@@ -213,6 +305,43 @@ def main() -> None:
                 return inputs
 
             self._brain_module._forward_inputs = MethodType(masked_forward_inputs, self._brain_module)
+        if ensemble_checkpoint is not None:
+            # Registering the second model on BrainModule would make strict
+            # loading expect its tensors in the primary checkpoint. Keep it in
+            # this closure instead and explicitly hold it in eval mode.
+            secondary_model = copy.deepcopy(self._brain_module.model)
+            secondary_state_dict = {
+                key.removeprefix("model."): value
+                for key, value in ensemble_state["state_dict"].items()
+                if key.startswith("model.")
+            }
+            secondary_model.load_state_dict(secondary_state_dict, strict=True)
+            secondary_model.eval()
+
+            def ensemble_model_forward(module, batch):
+                inputs = module._forward_inputs(batch)
+                primary_prediction = module.model(**inputs)
+                secondary_parameter = next(secondary_model.parameters(), None)
+                if (
+                    secondary_parameter is not None
+                    and secondary_parameter.device != primary_prediction.device
+                ):
+                    secondary_model.to(primary_prediction.device)
+                secondary_prediction = secondary_model(**inputs)
+                if primary_prediction.shape != secondary_prediction.shape:
+                    raise RuntimeError(
+                        "Ensemble checkpoints produced different prediction shapes: "
+                        f"{tuple(primary_prediction.shape)} and {tuple(secondary_prediction.shape)}"
+                    )
+                return F.normalize(
+                    F.normalize(primary_prediction, dim=-1)
+                    + F.normalize(secondary_prediction, dim=-1),
+                    dim=-1,
+                )
+
+            self._brain_module.model_forward = MethodType(
+                ensemble_model_forward, self._brain_module
+            )
         tester = self.setup_trainer(is_test=True)
         raw = dict(tester.test(self._brain_module, dataloaders=loaders["val"], ckpt_path=str(checkpoint))[0])
         # The framework calls this a test loop to attach its full-retrieval

@@ -251,3 +251,21 @@ NB-006 launch preparation exposed a Windows path-length failure before training,
 subsequently corrected with compact artifact paths and direct Python logging.
 Its record remains the detailed source for its completed metrics and resume
 provenance.
+
+## Active decision after NB-044
+
+NB-041/NB-042 rejected the tested source-side gradient-reversal participant
+adversary (6.00% versus the paired 7.00% masked EEGNet baseline). NB-043/NB-044
+then rejected the fixed-temperature multi-positive InfoNCE objective (5.00%
+versus 7.00%). These outcomes reject the exact recipes, not source transfer or
+contrastive learning in general, but neither branch merits local hyperparameter
+tuning now.
+
+The next low-cost, contract-compatible question is NB-045: do the two retained
+independently initialized masked EEGNets on the same strict second split make
+complementary errors? It uses a predeclared equal normalized embedding average,
+with no learned ensemble weights, validation adaptation, participant identity,
+or retained state. Evaluate only the existing validation gallery. Promote it
+only if Top-5 exceeds the two individual 7.00% results; otherwise retain the
+single masked EEGNet baseline and move the next training investment to a
+materially different pretrained representation or encoder family.
