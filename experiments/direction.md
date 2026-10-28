@@ -306,3 +306,11 @@ candidate improvement. The next gate is not another training tweak: package
 the exact physical epoch-38 `best.ckpt`, run the official local submission
 replay, and upload only if that replay passes. Keep the 32-channel research
 branch and 63-channel submission branch explicitly separate.
+
+For the next 32-channel research test, NB-051 keeps the promoted masked
+strict EEGNet configuration and exact NB-026 manifest fixed, then adds only a
+stateless per-window/per-channel temporal normalization before the fixed mask.
+It tests source-scale/offset removal without participant identity, test-time
+adaptation, or cross-window state. Judge it by a subsequent validation-only
+full-gallery retrieval result against the 7.00% baseline; do not use batch rank
+as a promotion result.

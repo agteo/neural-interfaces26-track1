@@ -105,6 +105,23 @@ class PreStimulusZeroMask(nn.Module):
         return masked
 
 
+class PerWindowChannelNormalize(nn.Module):
+    """Stateless temporal standardization for every channel in every EEG window."""
+
+    def __init__(self, std_floor: float = 1e-4):
+        super().__init__()
+        self.std_floor = std_floor
+
+    def forward(self, neuro: torch.Tensor) -> torch.Tensor:
+        if neuro.ndim != 3:
+            raise ValueError(
+                f"Expected EEG tensor shaped (batch, channels, time), got {tuple(neuro.shape)}"
+            )
+        mean = neuro.mean(dim=-1, keepdim=True)
+        std = neuro.std(dim=-1, keepdim=True, unbiased=False).clamp_min(self.std_floor)
+        return (neuro - mean) / std
+
+
 class ChannelDropout(nn.Module):
     """Zero whole EEG channels independently for every training example.
 
@@ -319,6 +336,8 @@ def main() -> None:
                         help="Whole-channel mask probability applied during training only")
     parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0,
                         help="Leading preprocessed EEG samples set to zero in every forward pass")
+    parser.add_argument("--per-window-channel-normalize", action="store_true",
+                        help="Stateless per-window/per-channel standardization in every forward pass")
     parser.add_argument("--expected-time-samples", type=int, default=EXPECTED_TIME_SAMPLES,
                         help="Expected input time-axis length; 120 for EEGNet, 256 for BENDR")
     parser.add_argument("--subject-adversary-strength", type=float, default=0.0,
@@ -421,6 +440,13 @@ def main() -> None:
             and torch.equal(masked_probe[..., args.pre_stimulus_mask_samples :], probe[..., args.pre_stimulus_mask_samples :])
         ):
             raise RuntimeError("Pre-stimulus zero-mask preflight failed")
+    if args.per_window_channel_normalize:
+        probe = torch.tensor([[[2.0, 4.0, 6.0], [5.0, 5.0, 5.0]]])
+        normalized = PerWindowChannelNormalize()(probe)
+        if not torch.isfinite(normalized).all() or not torch.allclose(
+            normalized[0, 0].mean(), torch.tensor(0.0), atol=1e-6
+        ):
+            raise RuntimeError("Per-window channel normalization preflight failed")
     if args.objective == "multi-positive-infonce":
         # Verify the duplicate-target branch with a small deterministic batch
         # before creating any external artifact or starting training.
@@ -514,6 +540,12 @@ def main() -> None:
                 "expected_time_samples": args.expected_time_samples,
                 "masked_interval_s": [-0.2, 0.0],
                 "policy": "post-preprocessing; train, validation, and retrieval; shape preserved",
+            }, indent=2))
+        if args.per_window_channel_normalize:
+            print(json.dumps({
+                "per_window_channel_normalize": True,
+                "std_floor": 1e-4,
+                "policy": "stateless per-window/per-channel temporal standardization after preprocessing, before the fixed leading mask",
             }, indent=2))
         if args.subject_adversary_strength:
             print(json.dumps({
@@ -651,9 +683,13 @@ def main() -> None:
                 "post-preprocessing leading-sample zero mask on every forward pass"
                 if args.pre_stimulus_mask_samples
                 else (
+                    "stateless per-window channel normalization after preprocessing"
+                    if args.per_window_channel_normalize
+                    else (
                     "training-only whole-channel dropout after preprocessing"
                     if args.channel_dropout_p
                     else f"brain model={args.model_preset or args.brain_model_name}"
+                    )
                 )
             )
         ),
@@ -676,6 +712,7 @@ def main() -> None:
             "channel_dropout_expected_channels_per_example": 32 * args.channel_dropout_p,
             "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
             "expected_time_samples": args.expected_time_samples,
+            "per_window_channel_normalize": args.per_window_channel_normalize,
             "pre_stimulus_mask_policy": (
                 "zero first samples after existing preprocessing in train, validation, and retrieval"
                 if args.pre_stimulus_mask_samples else "disabled"
@@ -799,29 +836,43 @@ def main() -> None:
                 positive_policy="equal fixed target vectors within absolute tolerance 1e-6; image identity only",
                 baseline_difference="stock ClipLoss has one diagonal positive and treats duplicate targets as negatives",
             )
-        if args.pre_stimulus_mask_samples:
+        if args.pre_stimulus_mask_samples or args.per_window_channel_normalize:
             # ``BrainModule.augmentation`` runs only in training mode. Patch
-            # its input assembly instead so the same fixed leading segment is
-            # removed after existing preprocessing for train and evaluation.
-            # The mask preserves the original 32 x 120 shape.
-            temporal_mask = PreStimulusZeroMask(
-                args.pre_stimulus_mask_samples, args.expected_time_samples
+            # input assembly so this stateless transform applies equally to
+            # training, validation, and later full-gallery evaluation. Normalize
+            # first; then preserve the promoted leading temporal mask as zero.
+            temporal_mask = (
+                PreStimulusZeroMask(args.pre_stimulus_mask_samples, args.expected_time_samples)
+                if args.pre_stimulus_mask_samples else None
             )
+            window_normalizer = PerWindowChannelNormalize() if args.per_window_channel_normalize else None
             original_forward_inputs = self._brain_module._forward_inputs
 
-            def masked_forward_inputs(module, batch):
+            def transformed_forward_inputs(module, batch):
                 inputs = original_forward_inputs(batch)
-                inputs[module._input_name] = temporal_mask(inputs[module._input_name])
+                neuro = inputs[module._input_name]
+                if window_normalizer is not None:
+                    neuro = window_normalizer(neuro)
+                if temporal_mask is not None:
+                    neuro = temporal_mask(neuro)
+                inputs[module._input_name] = neuro
                 return inputs
 
-            self._brain_module._forward_inputs = MethodType(masked_forward_inputs, self._brain_module)
-            event(
-                "pre_stimulus_zero_mask",
-                masked_samples=args.pre_stimulus_mask_samples,
-                expected_time_samples=args.expected_time_samples,
-                masked_interval_s=[-0.2, 0.0],
-                policy="post-preprocessing; train, validation, and retrieval; shape preserved",
-            )
+            self._brain_module._forward_inputs = MethodType(transformed_forward_inputs, self._brain_module)
+            if window_normalizer is not None:
+                event(
+                    "per_window_channel_normalization",
+                    std_floor=window_normalizer.std_floor,
+                    policy="post-preprocessing, per-window/per-channel temporal standardization; train, validation, and retrieval; no identity or cross-window state",
+                )
+            if temporal_mask is not None:
+                event(
+                    "pre_stimulus_zero_mask",
+                    masked_samples=args.pre_stimulus_mask_samples,
+                    expected_time_samples=args.expected_time_samples,
+                    masked_interval_s=[-0.2, 0.0],
+                    policy="applied after per-window normalization; train, validation, and retrieval; shape preserved",
+                )
         if args.channel_dropout_p:
             # ``BrainModule`` invokes its augmentation only in training mode,
             # after data preprocessing and before the model forward pass.
