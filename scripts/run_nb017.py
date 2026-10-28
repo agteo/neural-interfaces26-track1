@@ -179,6 +179,8 @@ def main() -> None:
     parser.add_argument("--check-only", action="store_true", help="Build and audit the split; do not train")
     parser.add_argument("--epochs", type=int, default=5, help="Training epochs for this predeclared launcher")
     parser.add_argument("--model-seed", type=int, default=33, help="Model initialization seed")
+    parser.add_argument("--brain-model-name", default="EEGNet",
+                        help="Registered NeuralBench brain model name (default: EEGNet)")
     parser.add_argument("--split-seed", type=int, default=DEFAULT_SPLIT_SEED,
                         help="Seed used only to construct the participant/image manifest")
     parser.add_argument("--data-seed", type=int, default=DEFAULT_DATA_SEED,
@@ -194,6 +196,7 @@ def main() -> None:
     parser.add_argument("--experiment-id", default="NB-017", help=argparse.SUPPRESS)
     parser.add_argument("--design-baseline", default="NB-017 joint-holdout baseline",
                         help=argparse.SUPPRESS)
+    parser.add_argument("--changed-factor", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.epochs < 1:
         raise ValueError("--epochs must be positive")
@@ -261,6 +264,7 @@ def main() -> None:
             raise RuntimeError("Pre-stimulus zero-mask preflight failed")
     if args.check_only:
         print(json.dumps(manifest["audit"], indent=2))
+        print(json.dumps({"brain_model_name": args.brain_model_name}, indent=2))
         if args.pre_stimulus_mask_samples:
             print(json.dumps({
                 "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
@@ -301,6 +305,7 @@ def main() -> None:
     config["infra"]["mode"] = "retry"
     config["infra"]["cluster"] = None
     config["seed"] = args.model_seed
+    config["brain_model_config"] = {"name": args.brain_model_name}
     config["data"]["seed"] = args.data_seed
     config["data"]["num_workers"] = 0
     config["data"]["prefetch_factor"] = None
@@ -328,17 +333,21 @@ def main() -> None:
         (args.output / "design.json").write_text(json.dumps({
         "baseline": args.design_baseline,
         "changed_factor": (
-            "post-preprocessing leading-sample zero mask on every forward pass"
-            if args.pre_stimulus_mask_samples
-            else (
-                "training-only whole-channel dropout after preprocessing"
-                if args.channel_dropout_p
-                else "new joint participant-and-image-held-out evaluation protocol"
+            args.changed_factor
+            if args.changed_factor is not None else (
+                "post-preprocessing leading-sample zero mask on every forward pass"
+                if args.pre_stimulus_mask_samples
+                else (
+                    "training-only whole-channel dropout after preprocessing"
+                    if args.channel_dropout_p
+                    else f"brain model={args.brain_model_name}"
+                )
             )
         ),
         "training": {
             "epochs": args.epochs,
             "max_neuro_hours_per_epoch": 10,
+            "brain_model_name": args.brain_model_name,
             "model_seed": args.model_seed,
             "split_seed": args.split_seed,
             "data_seed": args.data_seed,

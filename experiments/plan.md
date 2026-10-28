@@ -60,10 +60,11 @@ participant/image-held-out evaluation before promoting a transfer model.
 |---|---|---|
 | Prerequisite | NB-006 instrumented control, then seed-33 exposure comparison | curves and actual exposure support an interpretable budget decision |
 | Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
-| 1 | NB-033 no-training full-gallery retrieval | the exact NB-032 masked checkpoint exceeds paired NB-027's 4.75% Top-5 on the second strict split |
-| 2 | high-upside stronger spatial-temporal representation plus source-side subject-transfer training | it clears a technical smoke test, then improves full-gallery validation on both development splits while obeying the independent, stateless Track 1 prediction contract |
-| 3 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
-| 4 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |
+| 1 | NB-033 no-training full-gallery retrieval | completed at 7.00% versus paired NB-027's 4.75%; retain the fixed 24/120 mask as an investigated component |
+| 2 | NB-034 ATCNet strict short-window viability smoke | it trains safely for three epochs on the exact first strict manifest; this is a build/resource check, not a performance gate |
+| 3 | fresh 30-epoch ATCNet confirmation, then source-side subject-transfer training | ATCNet must first be technically viable; judge retrieval on both development splits while obeying the independent, stateless Track 1 prediction contract |
+| 4 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
+| 5 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |
 
 For every comparison, preserve the baseline dataset, split, seed list, and
 metric. Otherwise it is not an interpretable comparison.

@@ -103,7 +103,11 @@ After these diagnostics, compare one modeling change at a time:
    representation plus source-side
    subject-invariant training. Do not assume a test-time subject-alignment
    algorithm is legal: Track 1 batches can mix participants and state cannot
-   persist across prediction calls.
+   persist across prediction calls. NB-034 begins this branch with ATCNet and
+   the fixed 24/120 pre-stimulus mask, but only as a three-epoch technical
+   viability check; it does not use an early performance gate. If viable, a
+   fresh 30-epoch ATCNet run comes before the separately introduced
+   subject-invariant training loss.
 2. Broader permitted public-data pretraining only where the complete
    provenance and reproducible inference path are retained.
 3. A small ensemble only if component models make different errors and the
