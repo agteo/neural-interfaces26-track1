@@ -62,8 +62,8 @@ participant/image-held-out evaluation before promoting a transfer model.
 | Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
 | 1 | NB-033 no-training full-gallery retrieval | completed at 7.00% versus paired NB-027's 4.75%; retain the fixed 24/120 mask as an investigated component |
 | 2 | NB-034 default ATCNet strict smoke | completed technically, but its 616-sample defaults silently auto-scaled and are not a valid 120-sample architecture comparison |
-| 3 | NB-035 explicit 120-sample ATCNet smoke | it must run without auto-scaling and retain valid checkpoints; this is still not a performance gate |
-| 4 | fresh 30-epoch explicit ATCNet confirmation, then source-side subject-transfer training | the fixed explicit architecture must first be technically viable; judge retrieval on both development splits while obeying the independent, stateless Track 1 prediction contract |
+| 3 | NB-035 explicit 120-sample ATCNet smoke | completed without auto-scaling; its selected checkpoint is reconciled to the best validation event, but it is not a performance gate |
+| 4 | fresh 30-epoch explicit ATCNet confirmation, then source-side subject-transfer training | use NB-035's exact explicit architecture and fixed strict manifest; judge retrieval on both development splits while obeying the independent, stateless Track 1 prediction contract |
 | 5 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
 | 6 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |
 

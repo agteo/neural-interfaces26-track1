@@ -114,6 +114,14 @@ source-checkpoint argument.
 
 ## Completion
 
+After auditing a completed or failed experiment, proactively state one
+evidence-backed next recommendation. Name the proposed experiment, its
+decision question, the factor it changes, and the measurement that would
+decide it. If the current result only establishes mechanics, say so explicitly
+and recommend the smallest comparison that establishes quality. Do not launch
+or prepare a new experiment until the user aligns on that concrete proposal,
+except where the user has already explicitly asked to prepare it.
+
 After changes, run:
 
 ```bash
