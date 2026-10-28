@@ -60,12 +60,12 @@ participant/image-held-out evaluation before promoting a transfer model.
 |---|---|---|
 | Prerequisite | NB-006 instrumented control, then seed-33 exposure comparison | curves and actual exposure support an interpretable budget decision |
 | Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
-| 1 | NB-033 no-training full-gallery retrieval | completed at 7.00% versus paired NB-027's 4.75%; retain the fixed 24/120 mask as an investigated component |
-| 2 | NB-034 default ATCNet strict smoke | completed technically, but its 616-sample defaults silently auto-scaled and are not a valid 120-sample architecture comparison |
-| 3 | NB-035 explicit 120-sample ATCNet smoke | completed without auto-scaling; its selected checkpoint is reconciled to the best validation event, but it is not a performance gate |
-| 4 | fresh 30-epoch explicit ATCNet confirmation, then source-side subject-transfer training | use NB-035's exact explicit architecture and fixed strict manifest; judge retrieval on both development splits while obeying the independent, stateless Track 1 prediction contract |
-| 5 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
-| 6 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |
+| 1 | NB-038 masked EEGNet seed-34 replication on strict split 34 | hold the NB-026 manifest fixed; its later full-gallery retrieval must exceed paired unmasked NB-029's 5.75% Top-5 |
+| 2 | NB-039 validation-only full-gallery retrieval | evaluate NB-038's exact selected checkpoint, never the reserved test loader |
+| 3 | source-side subject-transfer training | introduce it only after the mask is resolved across seeds; keep inference independent and stateless |
+| 4 | broader public-data pretraining followed by Alljoined fine-tuning | retain full data provenance and a reproducible inference path |
+| 5 | a new ATCNet recipe | only revisit with a materially different, predeclared architecture hypothesis; NB-036/037's explicit recipe is rejected at 5.50% Top-5 |
+| 6 | ensemble of retained models | only if component models make different errors and combined inference stays within the one-A100, 80-minute contest limit |
 
 For every comparison, preserve the baseline dataset, split, seed list, and
 metric. Otherwise it is not an interpretable comparison.

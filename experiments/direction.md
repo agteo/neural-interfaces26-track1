@@ -94,8 +94,13 @@ The next steps are:
    7.00% Top-5 versus paired NB-027's 4.75% (+2.25 points). Together with the
    first split's +0.50-point result, retain the exact 24/120 pre-stimulus mask
    as an `investigate` component; both masked results use model seed 33, so it
-   is not yet a seed-robust promotion. Do not tune mask-only variants before
-   the larger representation/subject-transfer branch.
+   is not yet a seed-robust promotion. NB-034 through NB-037 then tested an
+   explicit short-window ATCNet recipe. Although its batch-rank proxy reached
+   0.5841157, NB-037's strict full-gallery validation Top-5 was 5.50%, below
+   paired masked EEGNet NB-031's 6.25%. Reject that ATCNet recipe without more
+   tuning. The next controlled step is NB-038: repeat the fixed mask on this
+   second strict split with model seed 34, then use a separate retrieval run to
+   compare it directly with unmasked NB-029's 5.75%.
 
 After these diagnostics, compare one modeling change at a time:
 
@@ -103,11 +108,11 @@ After these diagnostics, compare one modeling change at a time:
    representation plus source-side
    subject-invariant training. Do not assume a test-time subject-alignment
    algorithm is legal: Track 1 batches can mix participants and state cannot
-   persist across prediction calls. NB-034 begins this branch with ATCNet and
-   the fixed 24/120 pre-stimulus mask, but only as a three-epoch technical
-   viability check; it does not use an early performance gate. If viable, a
-   fresh 30-epoch ATCNet run comes before the separately introduced
-   subject-invariant training loss.
+   persist across prediction calls. NB-034--NB-037 completed the first ATCNet
+   branch. The explicit architecture was technically viable but its 5.50%
+   full-gallery result does not justify replication. Revisit stronger encoders
+   only with a materially different, predeclared hypothesis; do not silently
+   retune the rejected configuration.
 2. Broader permitted public-data pretraining only where the complete
    provenance and reproducible inference path are retained.
 3. A small ensemble only if component models make different errors and the

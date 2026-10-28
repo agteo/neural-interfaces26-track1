@@ -46,6 +46,9 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-033 | Xu2025Alljoined | 33 | completed | 7.0000% (second 200-image validation gallery) | retain fixed pre-stimulus mask as investigated component; no mask-only tuning | [NB-033 record](../experiments/configs/NB-033.md) |
 | NB-034 | Xu2025Alljoined | 33 | completed | validation rank 0.501252; no retrieval | default ATCNet auto-scaled; not a valid 30-epoch comparison | [ATCNet short-window configuration](29-atcnet-short-window-configuration.md) |
 | NB-035 | Xu2025Alljoined | 33 | completed | validation rank 0.505868; no retrieval | explicit short-window ATCNet passed technical viability; full 30-epoch comparison is eligible | [ATCNet short-window configuration](29-atcnet-short-window-configuration.md) |
+| NB-036 | Xu2025Alljoined | 33 | completed | validation rank 0.584116; NB-037 retrieval 5.5000% | reject this explicit recipe after full-gallery evaluation | [Why the ATCNet recipe is parked](30-atcnet-30-epoch-confirmation.md) |
+| NB-037 | Xu2025Alljoined | 33 | completed | 5.5000% (strict 200-image validation gallery) | reject this ATCNet recipe; return to NB-033 model-seed-34 mask replication | [ATCNet 30-epoch confirmation](30-atcnet-30-epoch-confirmation.md) |
+| NB-038 | Xu2025Alljoined | 34 | planned | pending | replicate fixed mask on strict split 34; retrieval decides against paired NB-029 | [NB-038 record](../experiments/configs/NB-038.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
