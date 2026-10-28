@@ -50,7 +50,7 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-037 | Xu2025Alljoined | 33 | completed | 5.5000% (strict 200-image validation gallery) | reject this ATCNet recipe; return to NB-033 model-seed-34 mask replication | [ATCNet 30-epoch confirmation](30-atcnet-30-epoch-confirmation.md) |
 | NB-038 | Xu2025Alljoined | 34 | completed | validation rank 0.570575; NB-039 retrieval 7.0000% | promote fixed 24/120 mask as comparison component | [Strict mask evidence](28-strict-transfer-baselines-and-timing-mask.md) |
 | NB-039 | Xu2025Alljoined | 34 | completed | 7.0000% (strict 200-image validation gallery) | promote fixed 24/120 mask; no mask-variant tuning | [Strict mask evidence](28-strict-transfer-baselines-and-timing-mask.md) |
-| NB-040 | Xu2025Alljoined | 34 | planned | technical smoke; no retrieval | test source-side participant-invariance mechanics | [NB-040 record](../experiments/configs/NB-040.md) |
+| NB-040 | Xu2025Alljoined | 34 | completed | technical smoke: adversary active; best rank 0.515403; no retrieval | mechanics pass; 30-epoch paired comparison is eligible | [Source-side participant invariance](31-source-side-participant-invariance.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior

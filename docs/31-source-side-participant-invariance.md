@@ -49,6 +49,23 @@ If those checks pass, the meaningful comparison is a fresh 30-epoch paired
 run on the same manifest, followed by a separate validation-only full-gallery
 retrieval evaluation. A favorable proxy alone will not promote the branch.
 
+## NB-040 mechanics result
+
+NB-040 completed its three epochs in 185 seconds. The source-adversary loss
+and accuracy were present throughout training. Its epoch-level 16-way source
+participant accuracy increased from 12.21% to 18.92%, above the 6.25% chance
+reference, which confirms that the classifier received a meaningful training
+signal. The ordinary validation loop also completed with only EEG as model
+input.
+
+The best short-run validation-rank value was 0.5154031 at epoch 1. It is not a
+comparison result: this three-epoch OneCycle schedule intentionally reaches a
+near-zero learning rate before it can answer whether the regularizer improves
+retrieval. The exact selected checkpoint, full-state `last.ckpt`, optimizer,
+scheduler, and all six adversary parameter tensors were retained. The source
+transfer branch has therefore passed its implementation gate and is eligible
+for the paired 30-epoch test.
+
 ## Relationship to the timing-mask result
 
 The timing mask is now fixed because its three paired full-gallery comparisons
