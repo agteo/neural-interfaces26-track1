@@ -61,8 +61,8 @@ participant/image-held-out evaluation before promoting a transfer model.
 | Prerequisite | NB-006 instrumented control, then seed-33 exposure comparison | curves and actual exposure support an interpretable budget decision |
 | Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
 | 1 | NB-038/NB-039 masked EEGNet seed-34 replication and retrieval | completed; 7.00% Top-5, +1.25 points over paired NB-029. The fixed 24/120 mask is promoted across three positive paired comparisons. |
-| 2 | NB-040 source-side participant-invariance technical smoke | hold the promoted mask and exact second manifest fixed; verify training-only gradient reversal, source-label guards, stateless validation/inference, and full-state resume before any quality claim |
-| 3 | 30-epoch source-side subject-transfer comparison | run only after NB-040 mechanics pass; select checkpoint by the existing validation-rank policy, then conduct a separate validation-only full-gallery retrieval evaluation |
+| 2 | NB-040 source-side participant-invariance technical smoke | completed: source-only adversary, stateless validation/inference, and full-state resume passed; its 3-epoch rank is not a quality result |
+| 3 | NB-041 30-epoch source-side subject-transfer comparison | planned with the exact second manifest and promoted mask fixed; select by existing validation-rank policy, then run NB-042 validation-only full-gallery retrieval |
 | 4 | broader public-data pretraining followed by Alljoined fine-tuning | retain full data provenance and a reproducible inference path |
 | 5 | a new ATCNet recipe | only revisit with a materially different, predeclared architecture hypothesis; NB-036/037's explicit recipe is rejected at 5.50% Top-5 |
 | 6 | ensemble of retained models | only if component models make different errors and combined inference stays within the one-A100, 80-minute contest limit |

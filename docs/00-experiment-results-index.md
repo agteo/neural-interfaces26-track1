@@ -51,6 +51,7 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-038 | Xu2025Alljoined | 34 | completed | validation rank 0.570575; NB-039 retrieval 7.0000% | promote fixed 24/120 mask as comparison component | [Strict mask evidence](28-strict-transfer-baselines-and-timing-mask.md) |
 | NB-039 | Xu2025Alljoined | 34 | completed | 7.0000% (strict 200-image validation gallery) | promote fixed 24/120 mask; no mask-variant tuning | [Strict mask evidence](28-strict-transfer-baselines-and-timing-mask.md) |
 | NB-040 | Xu2025Alljoined | 34 | completed | technical smoke: adversary active; best rank 0.515403; no retrieval | mechanics pass; 30-epoch paired comparison is eligible | [Source-side participant invariance](31-source-side-participant-invariance.md) |
+| NB-041 | Xu2025Alljoined | 34 | planned | pending | paired 30-epoch source-transfer comparison | [NB-041 record](../experiments/configs/NB-041.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
