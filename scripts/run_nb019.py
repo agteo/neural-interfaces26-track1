@@ -18,7 +18,7 @@ from types import MethodType
 
 import joint_holdout  # noqa: F401 - registers manifest split for resolved config loading
 from run_nb002 import _install_windows_resource_shim
-from run_nb017 import EXPECTED_TIME_SAMPLES, PreStimulusZeroMask
+from run_nb017 import EXPECTED_TIME_SAMPLES, PreStimulusZeroMask, SourceSubjectAdversary
 
 
 NB018_ROOT = Path(r"C:\Users\alext\Documents\BCI\results\NB-018\20261027T080236657268Z")
@@ -68,12 +68,16 @@ def main() -> None:
     parser.add_argument("--check-only", action="store_true", help="Validate sources; do not evaluate")
     parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0,
                         help="Leading preprocessed samples zeroed for every evaluation forward pass")
+    parser.add_argument("--subject-adversary-hidden-width", type=int,
+                        help="Recreate this training-only 16-way adversary before strict checkpoint loading")
     args = parser.parse_args()
     checkpoint = args.checkpoint.resolve()
     if not 0 <= args.pre_stimulus_mask_samples < EXPECTED_TIME_SAMPLES:
         raise ValueError(
             f"--pre-stimulus-mask-samples must be in [0, {EXPECTED_TIME_SAMPLES})"
         )
+    if args.subject_adversary_hidden_width is not None and args.subject_adversary_hidden_width < 1:
+        raise ValueError("--subject-adversary-hidden-width must be positive")
     if not checkpoint.is_file():
         raise FileNotFoundError(f"Checkpoint does not exist: {checkpoint}")
     source_root = checkpoint.parents[2]
@@ -85,6 +89,17 @@ def main() -> None:
     if not source_config.is_file() or not source_manifest.is_file():
         raise FileNotFoundError("NB-018 run-time configuration and split manifest must accompany checkpoint")
     state = read_checkpoint(checkpoint)
+    adversary_keys = [key for key in state["state_dict"] if key.startswith("subject_adversary.")]
+    if args.subject_adversary_hidden_width is None and adversary_keys:
+        raise ValueError(
+            "Checkpoint contains a source-subject adversary; pass its --subject-adversary-hidden-width "
+            "so strict checkpoint loading can reconstruct the training-only head"
+        )
+    if args.subject_adversary_hidden_width is not None and len(adversary_keys) != 6:
+        raise ValueError(
+            "Expected six source-subject adversary tensors in the checkpoint, "
+            f"found {len(adversary_keys)}"
+        )
     import yaml
 
     source_config_data = yaml.safe_load(source_config.read_text(encoding="utf-8"))
@@ -104,6 +119,14 @@ def main() -> None:
                 "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
                 "expected_time_samples": probe.expected_time_samples,
                 "policy": "post-preprocessing; validation-only retrieval forward pass; shape preserved",
+            }, indent=2))
+        if args.subject_adversary_hidden_width is not None:
+            print(json.dumps({
+                "source_subject_adversary": {
+                    "hidden_width": args.subject_adversary_hidden_width,
+                    "checkpoint_tensor_count": len(adversary_keys),
+                    "evaluation_policy": "reconstructed for strict checkpoint loading only; never called or given identity input",
+                }
             }, indent=2))
         print(f"{args.experiment_id} preflight passed; no evaluation started.")
         return
@@ -160,6 +183,11 @@ def main() -> None:
             "expected_time_samples": EXPECTED_TIME_SAMPLES,
             "policy": "post-preprocessing in every evaluation forward pass; shape preserved",
         },
+        "source_subject_adversary": {
+            "checkpoint_tensor_count": len(adversary_keys),
+            "hidden_width": args.subject_adversary_hidden_width,
+            "policy": "reconstructed only to load checkpoint state; not called in evaluation and receives no identity input",
+        },
     }
     (args.output / "design.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
 
@@ -167,6 +195,14 @@ def main() -> None:
 
     def validation_full_retrieval(self, loaders, best_model_path):
         assert self._brain_module is not None
+        if args.subject_adversary_hidden_width is not None:
+            # The classifier is unused by model_forward but must be registered
+            # before Lightning restores a checkpoint that was trained with it.
+            self._brain_module.subject_adversary = SourceSubjectAdversary(
+                embedding_width=1536,
+                hidden_width=args.subject_adversary_hidden_width,
+                n_subjects=16,
+            )
         if args.pre_stimulus_mask_samples:
             temporal_mask = PreStimulusZeroMask(args.pre_stimulus_mask_samples)
             original_forward_inputs = self._brain_module._forward_inputs

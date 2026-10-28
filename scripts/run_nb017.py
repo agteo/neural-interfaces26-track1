@@ -129,6 +129,70 @@ class ChannelDropout(nn.Module):
         return neuro * keep.unsqueeze(-1).to(dtype=neuro.dtype)
 
 
+class MultiPositiveInfoNCELoss(nn.Module):
+    """Symmetric InfoNCE that keeps repeated fixed image targets positive.
+
+    NeuralBench's stock ``ClipLoss`` has one diagonal positive per row.  A
+    training batch can contain multiple EEG trials of the same image, whose
+    frozen target embeddings are equal.  This objective assigns every such
+    target as a positive for both retrieval directions rather than making the
+    duplicate trials compete with one another.
+
+    The target equality check is intentionally based on the retained frozen
+    target vectors, never subject identity.  It is valid here because those
+    vectors are the fixed representation of image identity used by retrieval.
+    """
+
+    def __init__(self, temperature: float, target_match_atol: float = 1e-6):
+        super().__init__()
+        if temperature <= 0:
+            raise ValueError("InfoNCE temperature must be positive")
+        if target_match_atol < 0:
+            raise ValueError("Target-match tolerance must be non-negative")
+        self.temperature = temperature
+        self.target_match_atol = target_match_atol
+
+    def _positive_mask(self, target: torch.Tensor) -> torch.Tensor:
+        if target.ndim != 2:
+            raise ValueError(
+                "Multi-positive InfoNCE requires window-level (batch, embedding) targets, "
+                f"got {tuple(target.shape)}"
+            )
+        # The diagonal is always positive. Equal frozen targets indicate
+        # repeated presentations of the same image; the tolerance protects
+        # against harmless float serialization differences.
+        distances = (target[:, None, :] - target[None, :, :]).abs().amax(dim=-1)
+        positives = distances <= self.target_match_atol
+        if not positives.diagonal().all():
+            raise RuntimeError("Every example must retain itself as a positive")
+        return positives
+
+    @staticmethod
+    def _multi_positive_cross_entropy(scores: torch.Tensor, positives: torch.Tensor) -> torch.Tensor:
+        log_probs = scores - torch.logsumexp(scores, dim=1, keepdim=True)
+        positive_log_probs = log_probs.masked_fill(~positives, float("-inf"))
+        return -torch.logsumexp(positive_log_probs, dim=1).mean()
+
+    def forward(self, estimate: torch.Tensor, candidate: torch.Tensor) -> torch.Tensor:
+        if estimate.ndim != 2 or candidate.ndim != 2:
+            raise ValueError(
+                "Multi-positive InfoNCE requires (batch, embedding) estimates and candidates"
+            )
+        if estimate.shape != candidate.shape:
+            raise ValueError(
+                "Multi-positive InfoNCE needs equally sized aligned estimate and candidate batches, "
+                f"got {tuple(estimate.shape)} and {tuple(candidate.shape)}"
+            )
+        estimate = F.normalize(estimate, dim=-1)
+        candidate = F.normalize(candidate, dim=-1)
+        positives = self._positive_mask(candidate.detach())
+        scores = estimate @ candidate.transpose(0, 1) / self.temperature
+        return (
+            self._multi_positive_cross_entropy(scores, positives)
+            + self._multi_positive_cross_entropy(scores.transpose(0, 1), positives.transpose(0, 1))
+        ) / 2
+
+
 class TeeStream:
     def __init__(self, console, log):
         self.console, self.log = console, log
@@ -245,6 +309,11 @@ def main() -> None:
                         help="Gradient-reversal strength for source-participant invariance; zero disables it")
     parser.add_argument("--subject-adversary-hidden-width", type=int, default=128,
                         help="Hidden width of the source-participant adversary")
+    parser.add_argument("--objective", choices=("clip-single-positive", "multi-positive-infonce"),
+                        default="clip-single-positive",
+                        help="Training objective; the multi-positive setting groups duplicate fixed image targets")
+    parser.add_argument("--contrastive-temperature", type=float, default=0.07,
+                        help="Fixed temperature for --objective multi-positive-infonce")
     parser.add_argument("--manifest-reference", type=Path,
                         help="Existing manifest that must exactly match the generated split")
     parser.add_argument("--must-differ-from-manifest", type=Path,
@@ -266,6 +335,8 @@ def main() -> None:
         raise ValueError("--subject-adversary-strength must be in [0, 1]")
     if args.subject_adversary_strength and args.subject_adversary_hidden_width < 1:
         raise ValueError("--subject-adversary-hidden-width must be positive when enabled")
+    if args.contrastive_temperature <= 0:
+        raise ValueError("--contrastive-temperature must be positive")
     resume_root = None
     resume_state = None
     if args.resume is not None:
@@ -322,6 +393,15 @@ def main() -> None:
             and torch.equal(masked_probe[..., args.pre_stimulus_mask_samples :], probe[..., args.pre_stimulus_mask_samples :])
         ):
             raise RuntimeError("Pre-stimulus zero-mask preflight failed")
+    if args.objective == "multi-positive-infonce":
+        # Verify the duplicate-target branch with a small deterministic batch
+        # before creating any external artifact or starting training.
+        objective_probe = torch.tensor([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
+        objective_loss = MultiPositiveInfoNCELoss(args.contrastive_temperature)(
+            objective_probe, objective_probe
+        )
+        if not torch.isfinite(objective_loss):
+            raise RuntimeError("Multi-positive InfoNCE preflight produced a non-finite loss")
     if args.check_only:
         print(json.dumps(manifest["audit"], indent=2))
         print(json.dumps({
@@ -343,6 +423,14 @@ def main() -> None:
                     "n_source_subjects": 16,
                     "label_policy": "training source subject_id only; no validation or inference identity input",
                 }
+            }, indent=2))
+        if args.objective == "multi-positive-infonce":
+            print(json.dumps({
+                "objective": args.objective,
+                "temperature": args.contrastive_temperature,
+                "normalization": "L2-normalize both predictions and fixed targets",
+                "positive_policy": "all retained fixed targets equal within atol=1e-6 are positives",
+                "directions": "symmetric EEG-to-image and image-to-EEG",
             }, indent=2))
         if resume_state is not None:
             print(
@@ -441,6 +529,16 @@ def main() -> None:
                 "hidden_width": args.subject_adversary_hidden_width,
                 "label_policy": "source participant labels used in training loss only; validation and inference receive only EEG",
             },
+            "objective": {
+                "name": args.objective,
+                "temperature": args.contrastive_temperature if args.objective == "multi-positive-infonce" else None,
+                "normalization": "L2-normalize predictions and targets" if args.objective == "multi-positive-infonce" else "resolved NeuralBench ClipLoss policy",
+                "positive_policy": (
+                    "all equal retained fixed targets within absolute tolerance 1e-6; image identity only"
+                    if args.objective == "multi-positive-infonce" else "one diagonal pair per stock ClipLoss row"
+                ),
+                "runtime_override": args.objective != "clip-single-positive",
+            },
         },
         "review_epochs": [epoch for epoch in (20, args.epochs) if epoch <= args.epochs],
         "manifest_reference": None if manifest_reference is None else {
@@ -515,6 +613,22 @@ def main() -> None:
 
     def fit(self, trainer, train_loader, valid_loader):
         assert self._brain_module is not None
+        if args.objective == "multi-positive-infonce":
+            # The resolved NeuralBench config still names its registered
+            # ClipLoss. This explicit runtime replacement is persisted in
+            # design.json and events.jsonl, and has no trainable parameters,
+            # so it is safe to restore from a full-state checkpoint.
+            self._brain_module.loss = MultiPositiveInfoNCELoss(
+                temperature=args.contrastive_temperature
+            )
+            event(
+                "objective_override",
+                objective="symmetric_multi_positive_infonce",
+                temperature=args.contrastive_temperature,
+                normalization="L2 normalize predictions and fixed targets",
+                positive_policy="equal fixed target vectors within absolute tolerance 1e-6; image identity only",
+                baseline_difference="stock ClipLoss has one diagonal positive and treats duplicate targets as negatives",
+            )
         if args.pre_stimulus_mask_samples:
             # ``BrainModule.augmentation`` runs only in training mode. Patch
             # its input assembly instead so the same fixed leading segment is
