@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
+import torch.nn.functional as F
 from torch import nn
 
 from joint_holdout import JointParticipantImageHoldout  # registers the transform
@@ -31,6 +32,45 @@ DEFAULT_SPLIT_SEED = 33
 DEFAULT_DATA_SEED = 33
 VALIDATION_GALLERY_SIZE = 200
 EXPECTED_TIME_SAMPLES = 120
+
+
+class _GradientReversal(torch.autograd.Function):
+    """Identity in the forward pass; reverse encoder gradients on backward."""
+
+    @staticmethod
+    def forward(ctx, inputs: torch.Tensor, strength: float) -> torch.Tensor:
+        ctx.strength = strength
+        return inputs.view_as(inputs)
+
+    @staticmethod
+    def backward(ctx, gradient: torch.Tensor):
+        return gradient.neg().mul(ctx.strength), None
+
+
+def reverse_gradient(inputs: torch.Tensor, strength: float) -> torch.Tensor:
+    return _GradientReversal.apply(inputs, strength)
+
+
+class SourceSubjectAdversary(nn.Module):
+    """Predict source participant from an embedding behind gradient reversal.
+
+    Its classifier learns to recognize source participants while the EEG model
+    receives the reversed, scaled gradient and is therefore encouraged not to
+    encode source-specific information.  It is used only by ``training_step``;
+    neither validation nor inference requires an identity input.
+    """
+
+    def __init__(self, embedding_width: int, hidden_width: int, n_subjects: int):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.LayerNorm(embedding_width),
+            nn.Linear(embedding_width, hidden_width),
+            nn.GELU(),
+            nn.Linear(hidden_width, n_subjects),
+        )
+
+    def forward(self, embedding: torch.Tensor, strength: float) -> torch.Tensor:
+        return self.net(reverse_gradient(embedding, strength))
 
 
 class PreStimulusZeroMask(nn.Module):
@@ -201,6 +241,10 @@ def main() -> None:
                         help="Whole-channel mask probability applied during training only")
     parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0,
                         help="Leading preprocessed EEG samples set to zero in every forward pass")
+    parser.add_argument("--subject-adversary-strength", type=float, default=0.0,
+                        help="Gradient-reversal strength for source-participant invariance; zero disables it")
+    parser.add_argument("--subject-adversary-hidden-width", type=int, default=128,
+                        help="Hidden width of the source-participant adversary")
     parser.add_argument("--manifest-reference", type=Path,
                         help="Existing manifest that must exactly match the generated split")
     parser.add_argument("--must-differ-from-manifest", type=Path,
@@ -218,6 +262,10 @@ def main() -> None:
         raise ValueError(
             f"--pre-stimulus-mask-samples must be in [0, {EXPECTED_TIME_SAMPLES})"
         )
+    if not 0.0 <= args.subject_adversary_strength <= 1.0:
+        raise ValueError("--subject-adversary-strength must be in [0, 1]")
+    if args.subject_adversary_strength and args.subject_adversary_hidden_width < 1:
+        raise ValueError("--subject-adversary-hidden-width must be positive when enabled")
     resume_root = None
     resume_state = None
     if args.resume is not None:
@@ -286,6 +334,15 @@ def main() -> None:
                 "expected_time_samples": EXPECTED_TIME_SAMPLES,
                 "masked_interval_s": [-0.2, 0.0],
                 "policy": "post-preprocessing; train, validation, and retrieval; shape preserved",
+            }, indent=2))
+        if args.subject_adversary_strength:
+            print(json.dumps({
+                "source_subject_adversary": {
+                    "strength": args.subject_adversary_strength,
+                    "hidden_width": args.subject_adversary_hidden_width,
+                    "n_source_subjects": 16,
+                    "label_policy": "training source subject_id only; no validation or inference identity input",
+                }
             }, indent=2))
         if resume_state is not None:
             print(
@@ -378,6 +435,12 @@ def main() -> None:
                 "zero first samples after existing preprocessing in train, validation, and retrieval"
                 if args.pre_stimulus_mask_samples else "disabled"
             ),
+            "source_subject_adversary": {
+                "enabled": bool(args.subject_adversary_strength),
+                "gradient_reversal_strength": args.subject_adversary_strength,
+                "hidden_width": args.subject_adversary_hidden_width,
+                "label_policy": "source participant labels used in training loss only; validation and inference receive only EEG",
+            },
         },
         "review_epochs": [epoch for epoch in (20, args.epochs) if epoch <= args.epochs],
         "manifest_reference": None if manifest_reference is None else {
@@ -482,6 +545,83 @@ def main() -> None:
                 probability=args.channel_dropout_p,
                 expected_channels_per_32_channel_example=32 * args.channel_dropout_p,
                 policy="training-only; whole channel constant across window; zero mask",
+            )
+        if args.subject_adversary_strength:
+            # The subject encoder is prepared from all public events before
+            # loaders are built, so its label space is fixed and must cover the
+            # 20 Xu2025 participants.  The strict manifest makes only 16 of
+            # these labels available to optimization.  Validation/test labels
+            # never enter this loss or the model forward path.
+            subject_encoder = self.data._subject_id
+            n_subjects = getattr(subject_encoder, "_n_classes", 0)
+            if n_subjects != 20:
+                raise RuntimeError(
+                    "Source-subject adversary expects the 20-participant Xu2025 label space, "
+                    f"found {n_subjects} classes"
+                )
+            # The strict image task's target extractor is fixed at this width.
+            # Do not draw a probe batch here: that would consume a shuffled
+            # training batch and silently change the predeclared data order.
+            output_width = 1536
+            source_subjects = manifest["split"]["train_subjects"]
+            label_to_id = getattr(subject_encoder, "_label_to_ind", {})
+            if set(source_subjects) - set(label_to_id):
+                raise RuntimeError("Strict manifest source participants are missing from the prepared label encoder")
+            # Map the global 20-participant encoder to contiguous source-only
+            # classes.  Four held-out participant classes therefore cannot
+            # become a shortcut for maximizing the reversed loss.
+            subject_to_source_class = torch.full((n_subjects,), -1, dtype=torch.long)
+            for source_class, subject in enumerate(source_subjects):
+                subject_to_source_class[label_to_id[subject]] = source_class
+            adversary = SourceSubjectAdversary(
+                embedding_width=output_width,
+                hidden_width=args.subject_adversary_hidden_width,
+                n_subjects=len(source_subjects),
+            )
+            self._brain_module.subject_adversary = adversary
+            original_run_step = self._brain_module._run_step
+
+            def adversarial_training_step(module, batch, batch_idx):
+                retrieval_loss, prediction, _ = original_run_step(
+                    batch, step_name="train", batch_idx=batch_idx
+                )
+                if prediction.ndim != 2:
+                    raise RuntimeError(
+                        "Source-subject adversary requires a window-level (batch, embedding) prediction"
+                    )
+                subject_ids = batch.data["subject_id"].reshape(-1).long()
+                if subject_ids.numel() != prediction.shape[0]:
+                    raise RuntimeError("Source participant labels do not match the prediction batch size")
+                if subject_ids.min().item() < 0 or subject_ids.max().item() >= n_subjects:
+                    raise RuntimeError("Source participant label is outside the prepared 20-subject label space")
+                source_classes = subject_to_source_class.to(subject_ids.device)[subject_ids]
+                if (source_classes < 0).any():
+                    raise RuntimeError("A held-out participant reached the source-only training loader")
+                logits = module.subject_adversary(prediction, args.subject_adversary_strength)
+                adversary_loss = F.cross_entropy(logits, source_classes)
+                adversary_accuracy = (logits.argmax(dim=1) == source_classes).float().mean()
+                total_loss = retrieval_loss + adversary_loss
+                module.log("train/source_subject_adversary_loss", adversary_loss,
+                           on_step=True, on_epoch=True, logger=True, prog_bar=False,
+                           batch_size=source_classes.numel())
+                module.log("train/source_subject_adversary_acc", adversary_accuracy,
+                           on_step=True, on_epoch=True, logger=True, prog_bar=False,
+                           batch_size=source_classes.numel())
+                module.log("train/loss_total", total_loss, on_step=True, on_epoch=True,
+                           logger=True, prog_bar=True, batch_size=source_classes.numel())
+                return total_loss
+
+            self._brain_module.training_step = MethodType(
+                adversarial_training_step, self._brain_module
+            )
+            event(
+                "source_subject_adversary",
+                gradient_reversal_strength=args.subject_adversary_strength,
+                hidden_width=args.subject_adversary_hidden_width,
+                n_subject_label_classes=n_subjects,
+                active_source_classes=len(source_subjects),
+                input="predicted 1536-dimensional image embedding",
+                policy="training loss only; no subject identity supplied in validation or inference",
             )
         # Let ``trainer.fit(..., ckpt_path=...)`` restore the model and trainer
         # state before its next validation. A preliminary validation here would

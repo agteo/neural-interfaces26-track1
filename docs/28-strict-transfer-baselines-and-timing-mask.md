@@ -1,7 +1,8 @@
-# Strict-transfer baselines and why NB-033 is promising
+# Strict-transfer baselines and the promoted timing-mask component
 
 This document separates the strict EEGNet evidence from the later ATCNet
-architecture branch. It covers NB-026 through NB-033 only.
+architecture branch. It covers NB-026 through NB-033 and the model-seed-34
+replication NB-038/NB-039.
 
 ## 1. What every score here measures
 
@@ -45,27 +46,28 @@ This isolates a practical question: does pre-image signal make it harder to
 generalize to unseen people and images? It is not a claim that pre-image EEG is
 universally bad data.
 
-## 4. Why NB-033 is promising
+## 4. Why the mask is now a comparison component
 
 The masked and unmasked models can be compared within each split because each
 pair uses the same participant/image manifest and model/data seed.
 
-| Development split | Unmasked result | Masked result | Change |
+| Development split and model seed | Unmasked result | Masked result | Change |
 |---|---:|---:|---:|
-| Split seed 33: NB-019 vs NB-031 | 5.75% | 6.25% | +0.50 points |
-| Split seed 34: NB-027 vs NB-033 | 4.75% | 7.00% | +2.25 points |
+| Split seed 33, seed 33: NB-019 vs NB-031 | 5.75% | 6.25% | +0.50 points |
+| Split seed 34, seed 33: NB-027 vs NB-033 | 4.75% | 7.00% | +2.25 points |
+| Split seed 34, seed 34: NB-029 vs NB-039 | 5.75% | 7.00% | +1.25 points |
 
-NB-033 matters because it repeats the *direction* of the first result on a
-new participant/image partition: the fixed 24-sample mask improved Top-5 in
-both comparisons. Its 7.00% score is also the strongest strict full-gallery
-validation result so far.
+NB-039 resolves the earlier seed limitation: every paired comparison is
+positive, across both development participant/image splits and two model
+initializations. The 7.00% score is tied for the strongest strict full-gallery
+validation result observed so far.
 
-That is useful evidence, but not a final model claim. Both masked runs use
-model seed 33, and a 200-image, two-person validation set is noisy. The
-correct interpretation is: retain this exact mask as a promising controlled
-component, but do not spend many experiments searching minor mask variations.
-It should be tested again only when a stronger candidate makes that
-replication worthwhile.
+Promote the exact 24-sample mask as a fixed comparison component for future
+strict EEGNet work. This does not establish that 200 ms is an optimal window,
+that pre-image EEG is universally harmful, or that the result will generalize
+to the reserved test cohort. Do not tune nearby mask widths opportunistically;
+the next branch should test a different predeclared transfer hypothesis while
+holding this mask fixed.
 
 ## 5. Checkpoint evidence is physical, not just a label
 
@@ -82,11 +84,11 @@ selection auditable.
 
 ## What comes next
 
-The timing-mask component is now frozen as an investigated constant while the
-separate ATCNet branch tests a deliberately stronger short-window
-representation. That architecture branch will receive its own joint summary
-after NB-035, so its technical configuration work is not confused with the
-evidence above.
+The timing-mask component is now frozen as a promoted strict EEGNet comparison
+constant. The separate explicit ATCNet recipe was technically valid but lost
+its paired full-gallery comparison (NB-037: 5.50% versus NB-031: 6.25%), so it
+is parked without further tuning. The next branch should hold the mask fixed
+and introduce one new source-side subject-transfer hypothesis.
 
 Source records: [NB-026](../experiments/configs/NB-026.md),
 [NB-027](../experiments/configs/NB-027.md),
@@ -95,4 +97,6 @@ Source records: [NB-026](../experiments/configs/NB-026.md),
 [NB-030](../experiments/configs/NB-030.md),
 [NB-031](../experiments/configs/NB-031.md),
 [NB-032](../experiments/configs/NB-032.md), and
-[NB-033](../experiments/configs/NB-033.md).
+[NB-033](../experiments/configs/NB-033.md),
+[NB-038](../experiments/configs/NB-038.md), and
+[NB-039](../experiments/configs/NB-039.md).

@@ -43,12 +43,14 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-030 | Xu2025Alljoined | 33 | completed | validation rank 0.568142; test skipped | investigate; full-gallery validation completed in NB-031 | [NB-030 record](../experiments/configs/NB-030.md) |
 | NB-031 | Xu2025Alljoined | 33 | completed | 6.2500% (first strict validation gallery) | investigate; replicate on second split | [NB-031 record](../experiments/configs/NB-031.md) |
 | NB-032 | Xu2025Alljoined | 33 | completed | validation rank 0.562752; test skipped | investigated by NB-033 full-gallery validation | [NB-032 record](../experiments/configs/NB-032.md) |
-| NB-033 | Xu2025Alljoined | 33 | completed | 7.0000% (second 200-image validation gallery) | retain fixed pre-stimulus mask as investigated component; no mask-only tuning | [NB-033 record](../experiments/configs/NB-033.md) |
+| NB-033 | Xu2025Alljoined | 33 | completed | 7.0000% (second 200-image validation gallery) | paired evidence later promotes fixed 24/120 mask; no mask-only tuning | [NB-033 record](../experiments/configs/NB-033.md) |
 | NB-034 | Xu2025Alljoined | 33 | completed | validation rank 0.501252; no retrieval | default ATCNet auto-scaled; not a valid 30-epoch comparison | [ATCNet short-window configuration](29-atcnet-short-window-configuration.md) |
 | NB-035 | Xu2025Alljoined | 33 | completed | validation rank 0.505868; no retrieval | explicit short-window ATCNet passed technical viability; full 30-epoch comparison is eligible | [ATCNet short-window configuration](29-atcnet-short-window-configuration.md) |
 | NB-036 | Xu2025Alljoined | 33 | completed | validation rank 0.584116; NB-037 retrieval 5.5000% | reject this explicit recipe after full-gallery evaluation | [Why the ATCNet recipe is parked](30-atcnet-30-epoch-confirmation.md) |
 | NB-037 | Xu2025Alljoined | 33 | completed | 5.5000% (strict 200-image validation gallery) | reject this ATCNet recipe; return to NB-033 model-seed-34 mask replication | [ATCNet 30-epoch confirmation](30-atcnet-30-epoch-confirmation.md) |
-| NB-038 | Xu2025Alljoined | 34 | planned | pending | replicate fixed mask on strict split 34; retrieval decides against paired NB-029 | [NB-038 record](../experiments/configs/NB-038.md) |
+| NB-038 | Xu2025Alljoined | 34 | completed | validation rank 0.570575; NB-039 retrieval 7.0000% | promote fixed 24/120 mask as comparison component | [Strict mask evidence](28-strict-transfer-baselines-and-timing-mask.md) |
+| NB-039 | Xu2025Alljoined | 34 | completed | 7.0000% (strict 200-image validation gallery) | promote fixed 24/120 mask; no mask-variant tuning | [Strict mask evidence](28-strict-transfer-baselines-and-timing-mask.md) |
+| NB-040 | Xu2025Alljoined | 34 | planned | technical smoke; no retrieval | test source-side participant-invariance mechanics | [NB-040 record](../experiments/configs/NB-040.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -134,12 +136,16 @@ then tested a controlled pre-stimulus zero mask on the first split and reached
 6.2500% Top-5 versus its paired 5.7500% baseline. NB-032 completed the
 second-split masked training run, including a safe same-artifact resume, and
 NB-033 evaluated its exact recorded checkpoint at 7.0000% Top-5 versus paired
-NB-027's 4.7500% (+2.2500 points). This is a positive two-split result, but
-both masked evaluations use model seed 33, so retain the fixed mask as an
-`investigate` component rather than promoting it as seed-robust. Do not spend
-more GPU time on mask variations; start the separate stronger-representation
-and source-side subject-transfer branch. See
-`docs/27-strict-multisplit-baseline-and-next-steps.md`.
+NB-027's 4.7500% (+2.2500 points). NB-038/NB-039 then repeated the exact mask
+with model seed 34 and reached 7.0000% versus paired unmasked NB-029's
+5.7500% (+1.2500 points). The exact 24/120 post-preprocessing mask is now a
+promoted strict EEGNet comparison component: all three controlled comparisons
+are positive across two strict splits and two model seeds. Do not spend more
+GPU time on mask variations. NB-040 begins the separate source-side
+participant-invariance branch. See
+[Strict mask evidence](28-strict-transfer-baselines-and-timing-mask.md).
+The next branch and its training-only inference guard are explained in
+[Source-side participant invariance](31-source-side-participant-invariance.md).
 
 ## Sources of truth
 

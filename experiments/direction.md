@@ -91,16 +91,19 @@ The next steps are:
    5.750% Top-5. NB-030/NB-031 then ran the controlled pre-stimulus zero-mask
    ablation on the first strict split, reaching 6.25% Top-5 versus its paired
    5.75% baseline. NB-032/NB-033 completed the second-split replication at
-   7.00% Top-5 versus paired NB-027's 4.75% (+2.25 points). Together with the
-   first split's +0.50-point result, retain the exact 24/120 pre-stimulus mask
-   as an `investigate` component; both masked results use model seed 33, so it
-   is not yet a seed-robust promotion. NB-034 through NB-037 then tested an
+   7.00% Top-5 versus paired NB-027's 4.75% (+2.25 points). NB-038/NB-039
+   repeated the exact mask on that second manifest with model seed 34 and
+   reached 7.00% versus paired unmasked NB-029's 5.75% (+1.25 points).
+   Promote the exact 24/120 post-preprocessing mask as a fixed strict EEGNet
+   comparison component: all three paired comparisons are positive across two
+   strict splits and two model seeds. Do not tune mask variants. NB-034 through NB-037 then tested an
    explicit short-window ATCNet recipe. Although its batch-rank proxy reached
    0.5841157, NB-037's strict full-gallery validation Top-5 was 5.50%, below
    paired masked EEGNet NB-031's 6.25%. Reject that ATCNet recipe without more
-   tuning. The next controlled step is NB-038: repeat the fixed mask on this
-   second strict split with model seed 34, then use a separate retrieval run to
-   compare it directly with unmasked NB-029's 5.75%.
+   tuning. NB-040 is the technical smoke test for the next distinct factor:
+   training-only source-side participant invariance via a gradient-reversal
+   adversary. It must not use held-out identities at validation/inference or
+   retain cross-prediction state.
 
 After these diagnostics, compare one modeling change at a time:
 
@@ -236,11 +239,12 @@ the same 120-sample input and every other strict seed-33 setting fixed. Its
 validation-only full-gallery score was 6.25%, versus NB-019's paired 5.75%; it
 is a one-split signal, not a conclusion. NB-032 completed the second-split
 training replication after a safe resume, and NB-033 measured its exact
-selected checkpoint at 7.00% Top-5 versus paired NB-027's 4.75%. The positive
-effect direction now holds across both development splits, but only for model
-seed 33. Retain the fixed mask as an investigated component; use the GPU for
-the high-upside stronger-encoder/subject-transfer track rather than further
-mask-only tuning. The reserved test partitions stay untouched.
+selected checkpoint at 7.00% Top-5 versus paired NB-027's 4.75%. NB-038/NB-039
+then repeated the exact setup with model seed 34, reaching 7.00% versus paired
+unmasked NB-029's 5.75%. The fixed 24/120 post-preprocessing mask is therefore
+promoted as a strict EEGNet comparison component, with no further mask-only
+tuning. NB-040 begins a separate source-side participant-invariance branch
+while holding that component fixed. The reserved test partitions stay untouched.
 See [the audit](audits/matched-baseline-2026-10-25.md).
 
 NB-006 launch preparation exposed a Windows path-length failure before training,
