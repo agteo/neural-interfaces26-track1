@@ -284,9 +284,25 @@ NB-048 held the same scientific configuration fixed but reduced both AdamW LR
 and OneCycle `max_lr` to BENDR's preset `1e-5`, with an immediate non-finite
 loss abort. It completed all 30 epochs with finite values and selected its
 epoch-27 proxy state (0.5070804), establishing numerical stability only.
-NB-049 is now the separate validation-only, 200-image full-gallery retrieval
-evaluation of that exact checkpoint. It preserves BENDR's 256 samples and its
-51/256 mask, recreates the source model strictly, and never receives the
-reserved test loader. Above the paired 7.00% EEGNet score earns a
-predeclared-other-split BENDR replication; at or below it rejects this exact
-BENDR-LoRA recipe, not pretrained EEG representations generally.
+NB-049 then measured that exact checkpoint with validation-only 200-image
+full-gallery retrieval and reached 2.75% Top-5, versus the paired masked
+EEGNet's 7.00%. Reject this exact BENDR adapter/LoRA recipe without a second
+strict-split replication; this is not a general rejection of pretrained EEG
+representations.
+
+The next operational branch is NB-050: a fresh, submission-compatible
+63-channel Gifford2022Large EEGNet training run. It holds NB-004's model,
+data contract, seed, zero-worker policy, and 40 epochs fixed while changing
+only exposure from one to ten data-window-hours per epoch. It will retain a
+full-state resume checkpoint and selected model, then require a separate
+official local submission-package replay before any upload. This tests whether
+the high-exposure idea behind NB-015 can improve the actual 63-channel
+submission branch; it makes no claim that scores transfer between datasets.
+
+NB-050 completed after a safe late-epoch resume and reached 13.60% public
+subject-aggregated Top-5, up from NB-004's 3.50% under the same 63-channel
+contract. This validates high exposure as a strong single-seed submission
+candidate improvement. The next gate is not another training tweak: package
+the exact physical epoch-38 `best.ckpt`, run the official local submission
+replay, and upload only if that replay passes. Keep the 32-channel research
+branch and 63-channel submission branch explicitly separate.

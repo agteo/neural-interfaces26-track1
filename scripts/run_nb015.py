@@ -44,52 +44,87 @@ def _load_resume(path: Path):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, help="Fresh artifact directory")
-    parser.add_argument("--resume", type=Path, help="Full Lightning checkpoint to continue in a fresh artifact directory")
+    parser.add_argument("--output", type=Path, help="Fresh artifact directory (or the original one when resuming)")
+    parser.add_argument("--resume", type=Path, help="Full Lightning checkpoint to continue in its original artifact directory")
     parser.add_argument("--check-only", action="store_true", help="Validate launcher arguments without training")
+    parser.add_argument("--experiment-id", default="NB-015", help="Artifact identifier used by a thin experiment wrapper")
+    parser.add_argument("--source-config", type=Path,
+                        help="Read-only NeuralBench run-time config to use as the starting point")
+    parser.add_argument("--model-seed", type=int, default=35)
+    parser.add_argument("--data-seed", type=int, default=33)
+    parser.add_argument("--epochs", type=int, default=40)
+    parser.add_argument("--max-neuro-hours-per-epoch", type=float, default=10)
+    parser.add_argument("--expected-source-name",
+                        help="Fail preflight unless the source config names this dataset")
     args = parser.parse_args()
+    if args.epochs < 1 or args.max_neuro_hours_per_epoch <= 0:
+        raise ValueError("--epochs and --max-neuro-hours-per-epoch must be positive")
     repo = Path(__file__).resolve().parents[1]
     resume_checkpoint = args.resume.resolve() if args.resume else None
     if resume_checkpoint is not None and not resume_checkpoint.is_file():
         raise FileNotFoundError(f"Resume checkpoint does not exist: {resume_checkpoint}")
-    if args.output is None:
+    if resume_checkpoint is not None:
+        original_output = resume_checkpoint.parents[2]
+        if args.output is None:
+            args.output = original_output
+        elif args.output.resolve() != original_output:
+            raise ValueError("A resume must use the checkpoint's original artifact directory")
+    elif args.output is None:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        args.output = repo.parent / "results/NB-015" / stamp
+        args.output = repo.parent / "results" / args.experiment_id / stamp
     args.output = args.output.resolve()
+    default_source = next((repo.parent / "results/neuralbench.main.Experiment.run,1").glob("*be64beec"))
+    source_config = (args.source_config.resolve() if args.source_config else default_source / "config.yaml")
+    if not source_config.is_file():
+        raise FileNotFoundError(f"Source NeuralBench config does not exist: {source_config}")
+    import yaml
+    source_config_data = yaml.safe_load(source_config.read_text(encoding="utf-8"))
+    study = source_config_data.get("data", {}).get("study", {})
+    source_name = (
+        study.get("source", {}).get("name")
+        or study.get("steps", {}).get("source", {}).get("name")
+    )
+    if args.expected_source_name and source_name != args.expected_source_name:
+        raise ValueError(
+            f"Source dataset mismatch: expected {args.expected_source_name!r}, found {source_name!r}"
+        )
     if args.check_only:
         if resume_checkpoint is not None:
             state = _load_resume(resume_checkpoint)
             print(f"Resume checkpoint valid: epoch {state['epoch']}, step {state['global_step']}.")
-        print("NB-015 launcher preflight passed; no training started.")
+        print(json.dumps({
+            "source_config": str(source_config), "source_dataset": source_name,
+            "model_seed": args.model_seed, "data_seed": args.data_seed,
+            "epochs": args.epochs, "max_neuro_hours_per_epoch": args.max_neuro_hours_per_epoch,
+        }, indent=2))
+        print(f"{args.experiment_id} launcher preflight passed; no training started.")
         return
-    if args.output.exists():
+    if args.output.exists() and resume_checkpoint is None:
         raise RuntimeError(f"Refusing to overwrite existing output: {args.output}")
-    args.output.mkdir(parents=True)
+    args.output.mkdir(parents=True, exist_ok=resume_checkpoint is not None)
     log = (args.output / "training.log").open("a", encoding="utf-8", buffering=1)
     sys.stdout, sys.stderr = TeeStream(sys.stdout, log), TeeStream(sys.stderr, log)
-    print(f"NB-015 artifacts: {args.output}", flush=True)
+    print(f"{args.experiment_id} artifacts: {args.output}", flush=True)
 
     _install_windows_resource_shim()
     import torch
-    import yaml
     from lightning.pytorch.callbacks import Callback, ModelCheckpoint
     from neuralbench.main import Experiment
 
-    source = next((repo.parent / "results/neuralbench.main.Experiment.run,1").glob("*be64beec"))
-    config = yaml.safe_load((source / "config.yaml").read_text())
+    config = source_config_data
     config["infra"]["folder"] = str(args.output / "runs")
     config["infra"]["mode"] = "retry"
     config["infra"]["cluster"] = None
     # Keep the image split fixed while changing only the model/training seed.
-    config["seed"] = 35
-    config["data"]["seed"] = 33
+    config["seed"] = args.model_seed
+    config["data"]["seed"] = args.data_seed
     config["data"]["num_workers"] = 0
     config["data"]["prefetch_factor"] = None
     config["data"]["persistent_workers"] = False
-    config["trainer_config"]["n_epochs"] = 40
+    config["trainer_config"]["n_epochs"] = args.epochs
     config["trainer_config"]["patience"] = 5
     config["trainer_config"]["enable_progress_bar"] = True
-    config["max_neuro_hours_per_epoch"] = 10
+    config["max_neuro_hours_per_epoch"] = args.max_neuro_hours_per_epoch
     config["validate_before_training"] = True
     config["delete_checkpoints_on_exit"] = False
     config["wandb_config"] = None
@@ -98,19 +133,20 @@ def main() -> None:
     resume_state = _load_resume(resume_checkpoint) if resume_checkpoint else None
     experiment = Experiment(**config)
     identity = json.dumps(experiment.model_dump(mode="json"), sort_keys=True)
-    experiment.infra._uid_string = "{method:.0}{version:.0}{uid:.0}nb015-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
+    experiment.infra._uid_string = "{method:.0}{version:.0}{uid:.0}" + args.experiment_id.lower() + "-" + hashlib.sha256(identity.encode()).hexdigest()[:20]
     (args.output / "resolved-config.yaml").write_text(
         yaml.safe_dump(experiment.model_dump(mode="json")), encoding="utf-8"
     )
     (args.output / "design.json").write_text(json.dumps({
-        "baseline": "NB-013", "changed_factor": "model seed 35; data split seed remains 33",
-        "training": {"epochs": 40, "max_neuro_hours_per_epoch": 10, "expected_updates": 22520},
+        "source_config": str(source_config), "source_config_sha256": hashlib.sha256(source_config.read_bytes()).hexdigest(),
+        "training": {"epochs": args.epochs, "max_neuro_hours_per_epoch": args.max_neuro_hours_per_epoch},
+        "seeds": {"model": args.model_seed, "data": args.data_seed},
         "data_num_workers": 0, "validation": "full set every epoch",
         "selection": "maximize val/batch_inv_norm_rank_mean", "test": "once after training only",
     }, indent=2), encoding="utf-8")
     if resume_state is not None:
         (args.output / "resume.json").write_text(json.dumps({
-            "checkpoint": str(resume_checkpoint),
+            "checkpoint": str(resume_checkpoint), "artifact_directory": str(args.output),
             "sha256": hashlib.sha256(resume_checkpoint.read_bytes()).hexdigest(),
             "epoch": resume_state["epoch"], "global_step": resume_state["global_step"],
         }, indent=2), encoding="utf-8")

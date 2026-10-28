@@ -52,6 +52,15 @@ def main() -> None:
     model_keys = [key for key in state if key.startswith("model.")]
     if not model_keys or any("loss." in key for key in model_keys):
         raise RuntimeError("NB-015 checkpoint does not contain the expected plain EEGNet model state")
+    spatial_weight = state.get("model.conv_spatial.parametrizations.weight.original")
+    if spatial_weight is None or spatial_weight.ndim != 4:
+        raise RuntimeError("Cannot determine the EEGNet input-channel count from the checkpoint")
+    if spatial_weight.shape[2] != 63:
+        raise RuntimeError(
+            "Refusing to package an incompatible checkpoint: this submission interface "
+            f"requires 63 EEG channels, but NB-015 was trained with {spatial_weight.shape[2]}. "
+            "Train a 63-channel model (for example NB-050) instead of padding or truncating weights."
+        )
 
     output.mkdir(parents=True)
     submission = output / "submission.py"
