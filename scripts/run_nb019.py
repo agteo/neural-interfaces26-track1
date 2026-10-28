@@ -76,6 +76,8 @@ def main() -> None:
     parser.add_argument("--check-only", action="store_true", help="Validate sources; do not evaluate")
     parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0,
                         help="Leading preprocessed samples zeroed for every evaluation forward pass")
+    parser.add_argument("--expected-time-samples", type=int, default=EXPECTED_TIME_SAMPLES,
+                        help="Expected EEG time-axis length; 120 for EEGNet and 256 for BENDR")
     parser.add_argument("--subject-adversary-hidden-width", type=int,
                         help="Recreate this training-only 16-way adversary before strict checkpoint loading")
     parser.add_argument("--objective", choices=("clip-single-positive", "multi-positive-infonce"),
@@ -87,9 +89,11 @@ def main() -> None:
                         help="Second same-manifest checkpoint for normalized prediction averaging")
     args = parser.parse_args()
     checkpoint = args.checkpoint.resolve()
-    if not 0 <= args.pre_stimulus_mask_samples < EXPECTED_TIME_SAMPLES:
+    if args.expected_time_samples < 1:
+        raise ValueError("--expected-time-samples must be positive")
+    if not 0 <= args.pre_stimulus_mask_samples < args.expected_time_samples:
         raise ValueError(
-            f"--pre-stimulus-mask-samples must be in [0, {EXPECTED_TIME_SAMPLES})"
+            f"--pre-stimulus-mask-samples must be in [0, {args.expected_time_samples})"
         )
     if args.subject_adversary_hidden_width is not None and args.subject_adversary_hidden_width < 1:
         raise ValueError("--subject-adversary-hidden-width must be positive")
@@ -170,10 +174,12 @@ def main() -> None:
         print(f"{args.experiment_id} source checkpoint valid: epoch {state['epoch']}, step {state['global_step']}")
         print(json.dumps({"manifest_audit": audit, "checkpoint_sha256": sha256(checkpoint)}, indent=2))
         if args.pre_stimulus_mask_samples:
-            probe = PreStimulusZeroMask(args.pre_stimulus_mask_samples)
+            probe = PreStimulusZeroMask(
+                args.pre_stimulus_mask_samples, args.expected_time_samples
+            )
             print(json.dumps({
                 "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
-                "expected_time_samples": probe.expected_time_samples,
+                "expected_time_samples": args.expected_time_samples,
                 "policy": "post-preprocessing; validation-only retrieval forward pass; shape preserved",
             }, indent=2))
         if args.subject_adversary_hidden_width is not None:
@@ -251,7 +257,7 @@ def main() -> None:
         "gallery": "200 distinct validation images; two held-out validation participants",
         "pre_stimulus_mask": {
             "samples": args.pre_stimulus_mask_samples,
-            "expected_time_samples": EXPECTED_TIME_SAMPLES,
+            "expected_time_samples": args.expected_time_samples,
             "policy": "post-preprocessing in every evaluation forward pass; shape preserved",
         },
         "source_subject_adversary": {
@@ -296,7 +302,9 @@ def main() -> None:
                 n_subjects=16,
             )
         if args.pre_stimulus_mask_samples:
-            temporal_mask = PreStimulusZeroMask(args.pre_stimulus_mask_samples)
+            temporal_mask = PreStimulusZeroMask(
+                args.pre_stimulus_mask_samples, args.expected_time_samples
+            )
             original_forward_inputs = self._brain_module._forward_inputs
 
             def masked_forward_inputs(module, batch):

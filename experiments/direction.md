@@ -252,7 +252,7 @@ subsequently corrected with compact artifact paths and direct Python logging.
 Its record remains the detailed source for its completed metrics and resume
 provenance.
 
-## Active decision after NB-044
+## Active decision after NB-046
 
 NB-041/NB-042 rejected the tested source-side gradient-reversal participant
 adversary (6.00% versus the paired 7.00% masked EEGNet baseline). NB-043/NB-044
@@ -261,11 +261,32 @@ versus 7.00%). These outcomes reject the exact recipes, not source transfer or
 contrastive learning in general, but neither branch merits local hyperparameter
 tuning now.
 
-The next low-cost, contract-compatible question is NB-045: do the two retained
-independently initialized masked EEGNets on the same strict second split make
-complementary errors? It uses a predeclared equal normalized embedding average,
-with no learned ensemble weights, validation adaptation, participant identity,
-or retained state. Evaluate only the existing validation gallery. Promote it
-only if Top-5 exceeds the two individual 7.00% results; otherwise retain the
-single masked EEGNet baseline and move the next training investment to a
-materially different pretrained representation or encoder family.
+NB-045 rejected the fixed equal normalized two-checkpoint ensemble: its 6.50%
+full-gallery Top-5 is below each retained masked EEGNet component's 7.00%.
+Retain the individual EEGNet checkpoints; do not search ensemble weights on the
+same validation split.
+
+NB-046 then established BENDR mechanics, not quality: its pretrained 256 Hz
+input path, 32→19 learned channel adapter, one real update, and full-state
+checkpoint all worked. Only 10 of BENDR's 19 target channels are directly
+identity-initialized from the Xu2025 montage; the other nine are learned. This
+limits interpretation of a frozen linear probe but does not invalidate BENDR.
+
+NB-047 was the first controlled BENDR-LoRA quality-training test: it held the strict NB-026
+manifest fixed, preserve the elapsed 0.2-second post-preprocessing pre-stimulus
+mask at BENDR's 256 Hz resolution (51/256 samples), and train the channel
+adapter, retrieval head, and rank-4 LoRA adapters in BENDR contextualizer
+self-attention. It diverged at the `5e-4` LoRA schedule's peak: loss became
+non-finite from epoch 2 onward and patience stopped it at epoch 10. Its finite
+epoch-0 snapshot is not a quality result and receives no retrieval evaluation.
+
+NB-048 held the same scientific configuration fixed but reduced both AdamW LR
+and OneCycle `max_lr` to BENDR's preset `1e-5`, with an immediate non-finite
+loss abort. It completed all 30 epochs with finite values and selected its
+epoch-27 proxy state (0.5070804), establishing numerical stability only.
+NB-049 is now the separate validation-only, 200-image full-gallery retrieval
+evaluation of that exact checkpoint. It preserves BENDR's 256 samples and its
+51/256 mask, recreates the source model strictly, and never receives the
+reserved test loader. Above the paired 7.00% EEGNet score earns a
+predeclared-other-split BENDR replication; at or below it rejects this exact
+BENDR-LoRA recipe, not pretrained EEG representations generally.

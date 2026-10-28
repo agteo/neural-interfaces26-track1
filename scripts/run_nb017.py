@@ -297,6 +297,20 @@ def main() -> None:
                         help="Registered NeuralBench brain model name (default: EEGNet)")
     parser.add_argument("--brain-model-kwargs", type=_json_object, default={},
                         help="JSON object of registered brain-model constructor kwargs")
+    parser.add_argument("--model-preset", choices=("bendr",),
+                        help="Use a registered pretrained-model preset instead of the EEGNet base config")
+    parser.add_argument("--downstream-wrapper", default="linear_probe_mean",
+                        help="Registered adaptation preset used with --model-preset")
+    parser.add_argument("--limit-train-batches", type=int,
+                        help="Bound training batches per epoch for a technical diagnostic")
+    parser.add_argument("--limit-val-batches", type=int,
+                        help="Bound validation batches per epoch for a technical diagnostic")
+    parser.add_argument("--optimizer-lr", type=float,
+                        help="Override AdamW learning rate (and preserve the model preset otherwise)")
+    parser.add_argument("--scheduler-max-lr", type=float,
+                        help="Override OneCycle maximum learning rate (and preserve the model preset otherwise)")
+    parser.add_argument("--abort-on-nonfinite", action="store_true",
+                        help="Raise immediately on a non-finite training loss instead of wasting patience epochs")
     parser.add_argument("--split-seed", type=int, default=DEFAULT_SPLIT_SEED,
                         help="Seed used only to construct the participant/image manifest")
     parser.add_argument("--data-seed", type=int, default=DEFAULT_DATA_SEED,
@@ -305,6 +319,8 @@ def main() -> None:
                         help="Whole-channel mask probability applied during training only")
     parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0,
                         help="Leading preprocessed EEG samples set to zero in every forward pass")
+    parser.add_argument("--expected-time-samples", type=int, default=EXPECTED_TIME_SAMPLES,
+                        help="Expected input time-axis length; 120 for EEGNet, 256 for BENDR")
     parser.add_argument("--subject-adversary-strength", type=float, default=0.0,
                         help="Gradient-reversal strength for source-participant invariance; zero disables it")
     parser.add_argument("--subject-adversary-hidden-width", type=int, default=128,
@@ -325,11 +341,21 @@ def main() -> None:
     args = parser.parse_args()
     if args.epochs < 1:
         raise ValueError("--epochs must be positive")
+    if args.limit_train_batches is not None and args.limit_train_batches < 1:
+        raise ValueError("--limit-train-batches must be positive when provided")
+    if args.limit_val_batches is not None and args.limit_val_batches < 1:
+        raise ValueError("--limit-val-batches must be positive when provided")
+    if args.optimizer_lr is not None and args.optimizer_lr <= 0:
+        raise ValueError("--optimizer-lr must be positive when provided")
+    if args.scheduler_max_lr is not None and args.scheduler_max_lr <= 0:
+        raise ValueError("--scheduler-max-lr must be positive when provided")
     if not 0.0 <= args.channel_dropout_p < 1.0:
         raise ValueError("--channel-dropout-p must be in [0, 1)")
-    if not 0 <= args.pre_stimulus_mask_samples < EXPECTED_TIME_SAMPLES:
+    if args.expected_time_samples < 2:
+        raise ValueError("--expected-time-samples must be at least 2")
+    if not 0 <= args.pre_stimulus_mask_samples < args.expected_time_samples:
         raise ValueError(
-            f"--pre-stimulus-mask-samples must be in [0, {EXPECTED_TIME_SAMPLES})"
+            f"--pre-stimulus-mask-samples must be in [0, {args.expected_time_samples})"
         )
     if not 0.0 <= args.subject_adversary_strength <= 1.0:
         raise ValueError("--subject-adversary-strength must be in [0, 1]")
@@ -386,8 +412,10 @@ def main() -> None:
         if manifest != recorded_manifest:
             raise RuntimeError("Generated split does not match the existing resume artifact manifest")
     if args.pre_stimulus_mask_samples:
-        probe = torch.ones(1, 32, EXPECTED_TIME_SAMPLES)
-        masked_probe = PreStimulusZeroMask(args.pre_stimulus_mask_samples)(probe)
+        probe = torch.ones(1, 32, args.expected_time_samples)
+        masked_probe = PreStimulusZeroMask(
+            args.pre_stimulus_mask_samples, args.expected_time_samples
+        )(probe)
         if not (
             torch.count_nonzero(masked_probe[..., : args.pre_stimulus_mask_samples]) == 0
             and torch.equal(masked_probe[..., args.pre_stimulus_mask_samples :], probe[..., args.pre_stimulus_mask_samples :])
@@ -403,15 +431,87 @@ def main() -> None:
         if not torch.isfinite(objective_loss):
             raise RuntimeError("Multi-positive InfoNCE preflight produced a non-finite loss")
     if args.check_only:
+        preset_contract = None
+        if args.model_preset is not None:
+            # Validate the registered preset and expose its declared input
+            # contract without creating an artifact or downloading weights.
+            _install_windows_resource_shim()
+            from neuralbench.experiment_config import build_experiment_configs
+            from neuralbench.main import Experiment
+
+            candidates = build_experiment_configs(
+                "eeg", "image", model=args.model_preset, dataset="xu2025alljoined",
+                downstream_wrapper=args.downstream_wrapper, retry=True,
+            )
+            matching = [candidate for candidate in candidates if candidate.get("seed") == args.model_seed]
+            if len(matching) != 1:
+                raise RuntimeError(
+                    f"Expected exactly one {args.model_preset} preset for model seed {args.model_seed}, "
+                    f"found {len(matching)}"
+                )
+            preset = matching[0]
+            preset_contract = {
+                "frequency_hz": preset.get("data.neuro.frequency"),
+                "start_s": preset.get("data.start"),
+                "duration_s": preset.get("data.duration"),
+                "brain_model_config": preset.get("brain_model_config"),
+                "channel_adapter_config": preset.get("downstream_model_wrapper.channel_adapter_config"),
+            }
+            frequency = preset_contract["frequency_hz"]
+            duration = preset_contract["duration_s"]
+            if frequency != 256.0 or duration != 1.0:
+                raise RuntimeError(
+                    f"Unexpected {args.model_preset} compatibility contract: "
+                    f"frequency={frequency}, duration={duration}"
+                )
+            if args.expected_time_samples != int(frequency * duration):
+                raise RuntimeError(
+                    f"Expected {args.expected_time_samples} samples but the {args.model_preset} "
+                    f"contract resolves to {int(frequency * duration)}"
+                )
+            # Validate the same key overrides used by the actual run. This
+            # exercises NeuralBench's config discriminator without touching
+            # the cache, downloading weights, or creating an artifact.
+            preset["infra.folder"] = str(repo.parent / "results" / args.experiment_id / "_preflight_")
+            preset["infra.cluster"] = None
+            preset["data.neuro.infra.cluster"] = None
+            preset["data.target.infra.cluster"] = None
+            preset["data.seed"] = args.data_seed
+            preset["data.num_workers"] = 0
+            preset["data.prefetch_factor"] = None
+            preset["data.persistent_workers"] = False
+            preset["data"]["study"]["split"] = JointParticipantImageHoldout(
+                manifest_path=repo.parent / "results" / args.experiment_id / "_preflight_" / "split-manifest.json"
+            )
+            preset["trainer_config.n_epochs"] = args.epochs
+            preset["trainer_config.limit_train_batches"] = args.limit_train_batches
+            preset["trainer_config.limit_val_batches"] = args.limit_val_batches
+            if args.optimizer_lr is not None:
+                preset["lightning_optimizer_config.optimizer.lr"] = args.optimizer_lr
+            if args.scheduler_max_lr is not None:
+                preset["lightning_optimizer_config.scheduler.kwargs.max_lr"] = args.scheduler_max_lr
+            preset["max_neuro_hours_per_epoch"] = 10
+            preset["validate_before_training"] = True
+            preset["delete_checkpoints_on_exit"] = False
+            Experiment(**preset)
         print(json.dumps(manifest["audit"], indent=2))
         print(json.dumps({
-            "brain_model_name": args.brain_model_name,
-            "brain_model_kwargs": args.brain_model_kwargs,
+            "brain_model_name": args.model_preset or args.brain_model_name,
+            "brain_model_kwargs": args.brain_model_kwargs if args.model_preset is None else "preset-defined",
+            "model_preset": args.model_preset,
+            "downstream_wrapper": args.downstream_wrapper if args.model_preset else None,
+            "limit_train_batches": args.limit_train_batches,
+            "limit_val_batches": args.limit_val_batches,
+            "optimizer_lr_override": args.optimizer_lr,
+            "scheduler_max_lr_override": args.scheduler_max_lr,
+            "abort_on_nonfinite": args.abort_on_nonfinite,
         }, indent=2))
+        if preset_contract is not None:
+            print(json.dumps({"preset_declared_input_contract": preset_contract}, indent=2, default=str))
         if args.pre_stimulus_mask_samples:
             print(json.dumps({
                 "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
-                "expected_time_samples": EXPECTED_TIME_SAMPLES,
+                "expected_time_samples": args.expected_time_samples,
                 "masked_interval_s": [-0.2, 0.0],
                 "policy": "post-preprocessing; train, validation, and retrieval; shape preserved",
             }, indent=2))
@@ -457,34 +557,84 @@ def main() -> None:
     _install_windows_resource_shim()
     import yaml
     from lightning.pytorch.callbacks import Callback, ModelCheckpoint
+    from neuralbench.experiment_config import build_experiment_configs
     from neuralbench.main import Experiment
 
-    source_run = next((repo.parent / "results/neuralbench.main.Experiment.run,1").glob("*be64beec"))
-    config = yaml.safe_load((source_run / "config.yaml").read_text())
-    config["infra"]["folder"] = str(args.output / "runs")
-    config["infra"]["mode"] = "retry"
-    config["infra"]["cluster"] = None
-    config["seed"] = args.model_seed
-    config["brain_model_config"] = {
-        "name": args.brain_model_name,
-        "kwargs": args.brain_model_kwargs,
-    }
-    config["data"]["seed"] = args.data_seed
-    config["data"]["num_workers"] = 0
-    config["data"]["prefetch_factor"] = None
-    config["data"]["persistent_workers"] = False
-    config["data"]["study"]["steps"]["split"] = JointParticipantImageHoldout(
-        manifest_path=args.output / "split-manifest.json"
-    )
-    config["trainer_config"]["n_epochs"] = args.epochs
-    config["trainer_config"]["patience"] = 10
-    config["trainer_config"]["enable_progress_bar"] = True
-    config["trainer_config"]["log_every_n_steps"] = 20
-    config["max_neuro_hours_per_epoch"] = 10
-    config["validate_before_training"] = True
-    config["delete_checkpoints_on_exit"] = False
-    config["wandb_config"] = None
-    config["csv_config"] = {"name": "curves", "version": 0, "flush_logs_every_n_steps": 1}
+    if args.model_preset is None:
+        source_run = next((repo.parent / "results/neuralbench.main.Experiment.run,1").glob("*be64beec"))
+        config = yaml.safe_load((source_run / "config.yaml").read_text())
+        config["infra"]["folder"] = str(args.output / "runs")
+        config["infra"]["mode"] = "retry"
+        config["infra"]["cluster"] = None
+        config["seed"] = args.model_seed
+        config["brain_model_config"] = {
+            "name": args.brain_model_name,
+            "kwargs": args.brain_model_kwargs,
+        }
+        config["data"]["seed"] = args.data_seed
+        config["data"]["num_workers"] = 0
+        config["data"]["prefetch_factor"] = None
+        config["data"]["persistent_workers"] = False
+        config["data"]["study"]["steps"]["split"] = JointParticipantImageHoldout(
+            manifest_path=args.output / "split-manifest.json"
+        )
+        config["trainer_config"]["n_epochs"] = args.epochs
+        config["trainer_config"]["patience"] = 10
+        config["trainer_config"]["enable_progress_bar"] = True
+        config["trainer_config"]["log_every_n_steps"] = 20
+        if args.limit_train_batches is not None:
+            config["trainer_config"]["limit_train_batches"] = args.limit_train_batches
+        if args.limit_val_batches is not None:
+            config["trainer_config"]["limit_val_batches"] = args.limit_val_batches
+        if args.optimizer_lr is not None:
+            config["lightning_optimizer_config"]["optimizer"]["lr"] = args.optimizer_lr
+        if args.scheduler_max_lr is not None:
+            config["lightning_optimizer_config"]["scheduler"]["kwargs"]["max_lr"] = args.scheduler_max_lr
+        config["max_neuro_hours_per_epoch"] = 10
+        config["validate_before_training"] = True
+        config["delete_checkpoints_on_exit"] = False
+        config["wandb_config"] = None
+        config["csv_config"] = {"name": "curves", "version": 0, "flush_logs_every_n_steps": 1}
+    else:
+        candidates = build_experiment_configs(
+            "eeg", "image", model=args.model_preset, dataset="xu2025alljoined",
+            downstream_wrapper=args.downstream_wrapper, retry=True,
+        )
+        matching = [candidate for candidate in candidates if candidate.get("seed") == args.model_seed]
+        if len(matching) != 1:
+            raise RuntimeError(
+                f"Expected exactly one {args.model_preset} preset for model seed {args.model_seed}, "
+                f"found {len(matching)}"
+            )
+        config = matching[0]
+        config["infra.folder"] = str(args.output / "runs")
+        config["infra.cluster"] = None
+        config["infra.mode"] = "retry"
+        config["data.neuro.infra.cluster"] = None
+        config["data.target.infra.cluster"] = None
+        config["seed"] = args.model_seed
+        config["data.seed"] = args.data_seed
+        config["data.num_workers"] = 0
+        config["data.prefetch_factor"] = None
+        config["data.persistent_workers"] = False
+        config["data"]["study"]["split"] = JointParticipantImageHoldout(
+            manifest_path=args.output / "split-manifest.json"
+        )
+        config["trainer_config.n_epochs"] = args.epochs
+        config["trainer_config.patience"] = 10
+        config["trainer_config.enable_progress_bar"] = True
+        config["trainer_config.log_every_n_steps"] = 20
+        config["trainer_config.limit_train_batches"] = args.limit_train_batches
+        config["trainer_config.limit_val_batches"] = args.limit_val_batches
+        if args.optimizer_lr is not None:
+            config["lightning_optimizer_config.optimizer.lr"] = args.optimizer_lr
+        if args.scheduler_max_lr is not None:
+            config["lightning_optimizer_config.scheduler.kwargs.max_lr"] = args.scheduler_max_lr
+        config["max_neuro_hours_per_epoch"] = 10
+        config["validate_before_training"] = True
+        config["delete_checkpoints_on_exit"] = False
+        config["wandb_config"] = None
+        config["csv_config"] = {"name": "curves", "version": 0, "flush_logs_every_n_steps": 1}
 
     experiment = Experiment(**config)
     identity = json.dumps(experiment.model_dump(mode="json"), sort_keys=True)
@@ -503,22 +653,29 @@ def main() -> None:
                 else (
                     "training-only whole-channel dropout after preprocessing"
                     if args.channel_dropout_p
-                    else f"brain model={args.brain_model_name}"
+                    else f"brain model={args.model_preset or args.brain_model_name}"
                 )
             )
         ),
         "training": {
             "epochs": args.epochs,
             "max_neuro_hours_per_epoch": 10,
-            "brain_model_name": args.brain_model_name,
-            "brain_model_kwargs": args.brain_model_kwargs,
+            "brain_model_name": args.model_preset or args.brain_model_name,
+            "brain_model_kwargs": args.brain_model_kwargs if args.model_preset is None else "preset-defined",
+            "model_preset": args.model_preset,
+            "downstream_wrapper": args.downstream_wrapper if args.model_preset else None,
+            "limit_train_batches": args.limit_train_batches,
+            "limit_val_batches": args.limit_val_batches,
+            "optimizer_lr_override": args.optimizer_lr,
+            "scheduler_max_lr_override": args.scheduler_max_lr,
+            "abort_on_nonfinite": args.abort_on_nonfinite,
             "model_seed": args.model_seed,
             "split_seed": args.split_seed,
             "data_seed": args.data_seed,
             "channel_dropout_p": args.channel_dropout_p,
             "channel_dropout_expected_channels_per_example": 32 * args.channel_dropout_p,
             "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
-            "expected_time_samples": EXPECTED_TIME_SAMPLES,
+            "expected_time_samples": args.expected_time_samples,
             "pre_stimulus_mask_policy": (
                 "zero first samples after existing preprocessing in train, validation, and retrieval"
                 if args.pre_stimulus_mask_samples else "disabled"
@@ -591,6 +748,17 @@ def main() -> None:
             metrics = {key: float(value.item()) for key, value in trainer.callback_metrics.items() if value.numel() == 1}
             event("validation", epoch=trainer.current_epoch, step=trainer.global_step, metrics=metrics)
 
+    class NonFiniteLossGuard(Callback):
+        """Stop immediately instead of retaining a NaN training trajectory."""
+
+        def on_train_batch_end(self, trainer, module, outputs, batch, batch_idx):
+            loss = outputs.get("loss") if isinstance(outputs, dict) else outputs
+            if isinstance(loss, torch.Tensor) and not torch.isfinite(loss).all():
+                raise FloatingPointError(
+                    f"Non-finite training loss at epoch {trainer.current_epoch}, "
+                    f"batch {batch_idx}, step {trainer.global_step}"
+                )
+
     old_setup, old_fit, old_test = Experiment.setup_trainer, Experiment.fit, Experiment._test
 
     def setup(self, is_test=False, limit_train_batches=None):
@@ -609,6 +777,8 @@ def main() -> None:
                     callback.auto_insert_metric_name = False
                     callback.enable_version_counter = True
             trainer.callbacks.insert(0, Audit())
+            if args.abort_on_nonfinite:
+                trainer.callbacks.insert(0, NonFiniteLossGuard())
         return trainer
 
     def fit(self, trainer, train_loader, valid_loader):
@@ -634,7 +804,9 @@ def main() -> None:
             # its input assembly instead so the same fixed leading segment is
             # removed after existing preprocessing for train and evaluation.
             # The mask preserves the original 32 x 120 shape.
-            temporal_mask = PreStimulusZeroMask(args.pre_stimulus_mask_samples)
+            temporal_mask = PreStimulusZeroMask(
+                args.pre_stimulus_mask_samples, args.expected_time_samples
+            )
             original_forward_inputs = self._brain_module._forward_inputs
 
             def masked_forward_inputs(module, batch):
@@ -646,7 +818,7 @@ def main() -> None:
             event(
                 "pre_stimulus_zero_mask",
                 masked_samples=args.pre_stimulus_mask_samples,
-                expected_time_samples=EXPECTED_TIME_SAMPLES,
+                expected_time_samples=args.expected_time_samples,
                 masked_interval_s=[-0.2, 0.0],
                 policy="post-preprocessing; train, validation, and retrieval; shape preserved",
             )
