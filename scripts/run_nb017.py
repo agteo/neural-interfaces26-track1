@@ -403,7 +403,11 @@ def main() -> None:
                   elapsed_s=time.perf_counter() - self.started,
                   lr=trainer.optimizers[0].param_groups[0]["lr"])
 
-        def on_validation_epoch_end(self, trainer, module):
+        def on_validation_end(self, trainer, module):
+            # ``on_validation_epoch_end`` runs before all metric-producing
+            # callbacks have updated ``callback_metrics`` in this Lightning
+            # stack.  Record at validation end so a candidate checkpoint is
+            # paired to the score from that same completed validation pass.
             metrics = {key: float(value.item()) for key, value in trainer.callback_metrics.items() if value.numel() == 1}
             event("validation", epoch=trainer.current_epoch, step=trainer.global_step, metrics=metrics)
 

@@ -44,6 +44,7 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-031 | Xu2025Alljoined | 33 | completed | 6.2500% (first strict validation gallery) | investigate; replicate on second split | [NB-031 record](../experiments/configs/NB-031.md) |
 | NB-032 | Xu2025Alljoined | 33 | completed | validation rank 0.562752; test skipped | investigated by NB-033 full-gallery validation | [NB-032 record](../experiments/configs/NB-032.md) |
 | NB-033 | Xu2025Alljoined | 33 | completed | 7.0000% (second 200-image validation gallery) | retain fixed pre-stimulus mask as investigated component; no mask-only tuning | [NB-033 record](../experiments/configs/NB-033.md) |
+| NB-034 | Xu2025Alljoined | 33 | completed | validation rank 0.501252; no retrieval | technical pass, but auto-scaled default ATCNet is not ready for a 30-epoch comparison | [Strict-transfer progress, NB-026–NB-034](28-strict-transfer-progress-nb026-nb034.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
