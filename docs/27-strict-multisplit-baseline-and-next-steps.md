@@ -58,7 +58,7 @@ This is promising but not yet a promoted model change. One seed and one
 participant/image split cannot distinguish a repeatable gain from ordinary
 split or seed variation.
 
-## NB-032 complete; NB-033 decides the replication
+## NB-033: positive replication across the two development splits
 
 NB-032 repeated the 24-sample mask on the second strict split with the same
 model/data seed as NB-026. It safely resumed after a hardware interruption at
@@ -66,11 +66,20 @@ epoch 4 / step 2,815 and completed all 30 epochs / 16,890 updates. Its best
 callback proxy was 0.5627516, only 0.0004207 above NB-026's unmasked 0.5623308.
 That small proxy difference is not evidence of a replicated retrieval gain.
 
-NB-033 is the deciding no-training pass. It evaluates NB-032's exact hashed
-`selected.ckpt` on only the same two held-out validation participants and their
-200-image gallery, with the same mask active. Its subject-aggregated Top-5
-must be compared only with paired unmasked NB-027's 4.75%. The reserved test
-loader remains untouched.
+NB-033 evaluated NB-032's exact hashed `selected.ckpt` on only the same two
+held-out validation participants and their 200-image gallery, with the same
+mask active. Its subject-aggregated Top-5 is **7.00%**, compared only with
+paired unmasked NB-027's **4.75%** (+2.25 percentage points). The first split
+was also positive: NB-031 scored 6.25% versus NB-019's 5.75% (+0.50 points).
+This is a meaningful, directionally replicated result across the two
+predeclared development splits.
+
+It is not a seed-robust model promotion: both masked evaluations use model
+seed 33, and the magnitude differs across small validation groups. Retain the
+precisely specified 24/120 mask as an investigated component, but do not tune
+mask widths or invest in further mask-only experiments. The reserved test
+loader remains untouched. Lightning's internal `test` label is a display
+artifact: provenance confirms only `loaders['val']` was supplied.
 
 ## Checkpoint provenance improvement
 
@@ -112,11 +121,11 @@ Use strict full-gallery milestones to manage that branch:
   work.
 
 The 70% ambition remains a north-star target, not a forecast. With one GPU,
-the two tracks run sequentially: finish NB-033 first, then begin one
+the two tracks run sequentially: NB-033 has finished, so begin one
 stronger-encoder smoke test and promote it to a 30-epoch run only if it is
-technically viable. Do not spend more runs tuning mask sizes; whether NB-033
-is positive or negative, the next training branch should pursue the larger
-representation and subject-transfer opportunity.
+technically viable. Carry the fixed 24/120 pre-stimulus mask into that branch
+only when it can be held as a documented constant; do not spend more runs
+tuning mask sizes.
 
 These are practical decision milestones, not forecasts or competition
 thresholds. Keep the reserved public test partitions untouched until a

@@ -42,8 +42,8 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-029 | Xu2025Alljoined | 34 | completed | 5.7500% (second 200-image validation gallery) | investigate; second baseline seed series complete | [NB-029 record](../experiments/configs/NB-029.md) |
 | NB-030 | Xu2025Alljoined | 33 | completed | validation rank 0.568142; test skipped | investigate; full-gallery validation completed in NB-031 | [NB-030 record](../experiments/configs/NB-030.md) |
 | NB-031 | Xu2025Alljoined | 33 | completed | 6.2500% (first strict validation gallery) | investigate; replicate on second split | [NB-031 record](../experiments/configs/NB-031.md) |
-| NB-032 | Xu2025Alljoined | 33 | completed | validation rank 0.562752; test skipped | investigate; full-gallery validation pending in NB-033 | [NB-032 record](../experiments/configs/NB-032.md) |
-| NB-033 | Xu2025Alljoined | 33 | planned | pending | validation-only decision for NB-032 | [NB-033 record](../experiments/configs/NB-033.md) |
+| NB-032 | Xu2025Alljoined | 33 | completed | validation rank 0.562752; test skipped | investigated by NB-033 full-gallery validation | [NB-032 record](../experiments/configs/NB-032.md) |
+| NB-033 | Xu2025Alljoined | 33 | completed | 7.0000% (second 200-image validation gallery) | retain fixed pre-stimulus mask as investigated component; no mask-only tuning | [NB-033 record](../experiments/configs/NB-033.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior
@@ -126,14 +126,15 @@ three-seed range. NB-028 and NB-029 completed the predeclared seed-34
 replication and validation-only retrieval evaluation on that exact manifest at
 5.7500% Top-5. The paired second-split mean is therefore 5.2500%. NB-030/031
 then tested a controlled pre-stimulus zero mask on the first split and reached
-6.2500% Top-5 versus its paired 5.7500% baseline. It remains `investigate`:
-NB-032 completed its second-split masked training run, including a safe
-same-artifact resume. Its batch proxy moved only from 0.5623308 to 0.5627516,
-which is not a retrieval result. NB-033 is the predeclared validation-only,
-full-gallery evaluation of NB-032's exact selected checkpoint; it alone decides
-whether the mask replicated. After it, start the separate stronger
-representation and source-side subject-transfer branch rather than continuing
-small mask variations. See `docs/27-strict-multisplit-baseline-and-next-steps.md`.
+6.2500% Top-5 versus its paired 5.7500% baseline. NB-032 completed the
+second-split masked training run, including a safe same-artifact resume, and
+NB-033 evaluated its exact recorded checkpoint at 7.0000% Top-5 versus paired
+NB-027's 4.7500% (+2.2500 points). This is a positive two-split result, but
+both masked evaluations use model seed 33, so retain the fixed mask as an
+`investigate` component rather than promoting it as seed-robust. Do not spend
+more GPU time on mask variations; start the separate stronger-representation
+and source-side subject-transfer branch. See
+`docs/27-strict-multisplit-baseline-and-next-steps.md`.
 
 ## Sources of truth
 

@@ -90,24 +90,23 @@ The next steps are:
    NB-028/NB-029 completed its exact-manifest model-seed-34 repetition at
    5.750% Top-5. NB-030/NB-031 then ran the controlled pre-stimulus zero-mask
    ablation on the first strict split, reaching 6.25% Top-5 versus its paired
-   5.75% baseline. NB-032 completed its second-split training replication but
-   moved the batch-rank proxy only from 0.5623308 to 0.5627516. Keep it as
-   `investigate`; NB-033's full-gallery validation decides the mask before the
-   larger representation/subject-transfer branch.
+   5.75% baseline. NB-032/NB-033 completed the second-split replication at
+   7.00% Top-5 versus paired NB-027's 4.75% (+2.25 points). Together with the
+   first split's +0.50-point result, retain the exact 24/120 pre-stimulus mask
+   as an `investigate` component; both masked results use model seed 33, so it
+   is not yet a seed-robust promotion. Do not tune mask-only variants before
+   the larger representation/subject-transfer branch.
 
 After these diagnostics, compare one modeling change at a time:
 
-1. NB-033: evaluate NB-032's exact retained masked checkpoint on the second
-   strict 200-image validation gallery. This is no training; compare only with
-   paired unmasked NB-027's 4.75% Top-5.
-2. **High-upside track:** a contract-compatible stronger spatial-temporal EEG
+1. **High-upside track:** a contract-compatible stronger spatial-temporal EEG
    representation plus source-side
    subject-invariant training. Do not assume a test-time subject-alignment
    algorithm is legal: Track 1 batches can mix participants and state cannot
    persist across prediction calls.
-3. Broader permitted public-data pretraining only where the complete
+2. Broader permitted public-data pretraining only where the complete
    provenance and reproducible inference path are retained.
-4. A small ensemble only if component models make different errors and the
+3. A small ensemble only if component models make different errors and the
    combined model stays within the inference budget.
 
 Park REVE for now. NB-016's selective final-block fine-tuning increased its
@@ -227,10 +226,11 @@ then tested whether leading pre-stimulus samples impair transfer while keeping
 the same 120-sample input and every other strict seed-33 setting fixed. Its
 validation-only full-gallery score was 6.25%, versus NB-019's paired 5.75%; it
 is a one-split signal, not a conclusion. NB-032 completed the second-split
-training replication after a safe resume, but its batch-rank proxy gain over
-NB-026 is only 0.0004207. NB-033 now measures the exact masked checkpoint by
-full-gallery validation. After that one short evaluation, use the GPU for the
-high-upside stronger-encoder/subject-transfer track rather than further
+training replication after a safe resume, and NB-033 measured its exact
+selected checkpoint at 7.00% Top-5 versus paired NB-027's 4.75%. The positive
+effect direction now holds across both development splits, but only for model
+seed 33. Retain the fixed mask as an investigated component; use the GPU for
+the high-upside stronger-encoder/subject-transfer track rather than further
 mask-only tuning. The reserved test partitions stay untouched.
 See [the audit](audits/matched-baseline-2026-10-25.md).
 
