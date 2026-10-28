@@ -61,10 +61,11 @@ participant/image-held-out evaluation before promoting a transfer model.
 | Prerequisite | NB-006 instrumented control, then seed-33 exposure comparison | curves and actual exposure support an interpretable budget decision |
 | Prerequisite | fresh EEGNet participant/image-held-out baseline | manifests verify disjoint participant groups and held-out image sets |
 | 1 | NB-033 no-training full-gallery retrieval | completed at 7.00% versus paired NB-027's 4.75%; retain the fixed 24/120 mask as an investigated component |
-| 2 | NB-034 ATCNet strict short-window viability smoke | it trains safely for three epochs on the exact first strict manifest; this is a build/resource check, not a performance gate |
-| 3 | fresh 30-epoch ATCNet confirmation, then source-side subject-transfer training | ATCNet must first be technically viable; judge retrieval on both development splits while obeying the independent, stateless Track 1 prediction contract |
-| 4 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
-| 5 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |
+| 2 | NB-034 default ATCNet strict smoke | completed technically, but its 616-sample defaults silently auto-scaled and are not a valid 120-sample architecture comparison |
+| 3 | NB-035 explicit 120-sample ATCNet smoke | it must run without auto-scaling and retain valid checkpoints; this is still not a performance gate |
+| 4 | fresh 30-epoch explicit ATCNet confirmation, then source-side subject-transfer training | the fixed explicit architecture must first be technically viable; judge retrieval on both development splits while obeying the independent, stateless Track 1 prediction contract |
+| 5 | broader public-data pretraining followed by Alljoined fine-tuning | the full data provenance and rerun path remain documented |
+| 6 | ensemble of retained models | its inference remains within the one-A100, 80-minute contest limit |
 
 For every comparison, preserve the baseline dataset, split, seed list, and
 metric. Otherwise it is not an interpretable comparison.

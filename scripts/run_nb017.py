@@ -107,6 +107,16 @@ class TeeStream:
         return getattr(self.console, name)
 
 
+def _json_object(raw: str) -> dict:
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise argparse.ArgumentTypeError(f"Invalid JSON object: {exc.msg}") from exc
+    if not isinstance(value, dict):
+        raise argparse.ArgumentTypeError("Model kwargs must be a JSON object")
+    return value
+
+
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -181,6 +191,8 @@ def main() -> None:
     parser.add_argument("--model-seed", type=int, default=33, help="Model initialization seed")
     parser.add_argument("--brain-model-name", default="EEGNet",
                         help="Registered NeuralBench brain model name (default: EEGNet)")
+    parser.add_argument("--brain-model-kwargs", type=_json_object, default={},
+                        help="JSON object of registered brain-model constructor kwargs")
     parser.add_argument("--split-seed", type=int, default=DEFAULT_SPLIT_SEED,
                         help="Seed used only to construct the participant/image manifest")
     parser.add_argument("--data-seed", type=int, default=DEFAULT_DATA_SEED,
@@ -264,7 +276,10 @@ def main() -> None:
             raise RuntimeError("Pre-stimulus zero-mask preflight failed")
     if args.check_only:
         print(json.dumps(manifest["audit"], indent=2))
-        print(json.dumps({"brain_model_name": args.brain_model_name}, indent=2))
+        print(json.dumps({
+            "brain_model_name": args.brain_model_name,
+            "brain_model_kwargs": args.brain_model_kwargs,
+        }, indent=2))
         if args.pre_stimulus_mask_samples:
             print(json.dumps({
                 "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
@@ -305,7 +320,10 @@ def main() -> None:
     config["infra"]["mode"] = "retry"
     config["infra"]["cluster"] = None
     config["seed"] = args.model_seed
-    config["brain_model_config"] = {"name": args.brain_model_name}
+    config["brain_model_config"] = {
+        "name": args.brain_model_name,
+        "kwargs": args.brain_model_kwargs,
+    }
     config["data"]["seed"] = args.data_seed
     config["data"]["num_workers"] = 0
     config["data"]["prefetch_factor"] = None
@@ -348,6 +366,7 @@ def main() -> None:
             "epochs": args.epochs,
             "max_neuro_hours_per_epoch": 10,
             "brain_model_name": args.brain_model_name,
+            "brain_model_kwargs": args.brain_model_kwargs,
             "model_seed": args.model_seed,
             "split_seed": args.split_seed,
             "data_seed": args.data_seed,
