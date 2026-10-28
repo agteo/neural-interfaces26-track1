@@ -127,13 +127,9 @@ technically viable. Carry the fixed 24/120 pre-stimulus mask into that branch
 only when it can be held as a documented constant; do not spend more runs
 tuning mask sizes.
 
-NB-034 is that smoke test: it replaces EEGNet with the installed ATCNet
-spatial-temporal-attention encoder while retaining the first strict manifest,
-model/data seed 33, 24/120 mask, optimizer, exposure, and no-test policy. It
-runs three epochs solely to prove short-window shape compatibility, checkpoint
-recovery, and local resource viability. It is deliberately not a performance
-screen; if it completes cleanly, the next run gives exactly this ATCNet recipe
-a fresh 30-epoch schedule before full-gallery retrieval is considered.
+The ATCNet branch is documented separately after its explicit short-window
+configuration check completes, so its architecture mechanics are not confused
+with the strict EEGNet and timing-mask evidence in this document.
 
 These are practical decision milestones, not forecasts or competition
 thresholds. Keep the reserved public test partitions untouched until a
