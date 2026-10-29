@@ -307,10 +307,12 @@ the exact physical epoch-38 `best.ckpt`, run the official local submission
 replay, and upload only if that replay passes. Keep the 32-channel research
 branch and 63-channel submission branch explicitly separate.
 
-NB-051 completed the 32-channel normalization training run cleanly. Its
-selected batch-rank proxy (0.5911862) exceeds paired NB-038's 0.5705749, but
-this does not establish retrieval quality. NB-052 is therefore the next
-read-only step: full-gallery validation of the physical epoch-24 selected
-checkpoint with the exact normalization-then-24/120-mask inference order,
-against NB-039's 7.00% Top-5. It must pass that measurement before a
-first-split replication or any promotion; batch rank alone remains insufficient.
+NB-052 completed the strict retrieval measurement for NB-051: its 7.75%
+subject-aggregated Top-5 exceeds paired NB-039's 7.00% by 0.75 points on the
+same second-split 200-image gallery. This is promising one-split evidence,
+not a promotion. NB-053 is the next 32-channel training run: reproduce the
+same normalization-before-24/120-mask intervention on the first strict
+manifest with the exact NB-030 seed-33 setup, then judge its selected
+checkpoint by a validation-only full-gallery result against NB-031's 6.25%.
+Promote only if that paired replication is also positive; the reserved test
+partitions remain untouched.
