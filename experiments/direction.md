@@ -307,12 +307,12 @@ the exact physical epoch-38 `best.ckpt`, run the official local submission
 replay, and upload only if that replay passes. Keep the 32-channel research
 branch and 63-channel submission branch explicitly separate.
 
-NB-052 completed the strict retrieval measurement for NB-051: its 7.75%
-subject-aggregated Top-5 exceeds paired NB-039's 7.00% by 0.75 points on the
-same second-split 200-image gallery. NB-053 completed the paired first-split
-training replication with a 0.6051206 selected proxy, but proxy rank is not a
-promotion result. NB-054 is now the required read-only full-gallery evaluation
-of NB-053's physical selected checkpoint with the exact normalization-before-
-24/120-mask inference policy, against NB-031's 6.25% Top-5. Promote only if
-this second paired result is also positive; the reserved test partitions remain
-untouched.
+NB-052 and NB-054 promote the exact stateless normalization-before-24/120-mask
+recipe as the strict EEGNet comparison component: both reached 7.75%
+subject-aggregated Top-5, improving their paired masked baselines by 0.75 and
+1.50 points on the second and first strict splits respectively. This is
+cross-split paired evidence, but the two comparisons use different model
+seeds. NB-055 is the next seed-control training run: repeat the recipe on the
+second strict manifest with the exact model/data seed-33 configuration from
+NB-032/NB-033, then evaluate its selected checkpoint against the 7.00%
+full-gallery baseline. The reserved test partitions remain untouched.
