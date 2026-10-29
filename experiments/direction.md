@@ -310,9 +310,9 @@ branch and 63-channel submission branch explicitly separate.
 NB-052 and NB-054 promote the exact stateless normalization-before-24/120-mask
 recipe as the strict EEGNet comparison component: both reached 7.75%
 subject-aggregated Top-5, improving their paired masked baselines by 0.75 and
-1.50 points on the second and first strict splits respectively. This is
-cross-split paired evidence, but the two comparisons use different model
-seeds. NB-055 is the next seed-control training run: repeat the recipe on the
-second strict manifest with the exact model/data seed-33 configuration from
-NB-032/NB-033, then evaluate its selected checkpoint against the 7.00%
-full-gallery baseline. The reserved test partitions remain untouched.
+1.50 points on the second and first strict splits respectively. NB-055 then
+completed the seed-33 second-split control, selecting a 0.5948641 proxy state
+versus paired NB-032's 0.5627516. NB-056 is the required read-only 200-image
+full-gallery evaluation of that physical checkpoint against NB-033's 7.00%
+baseline. If positive, it confirms the normalization gain under a fully matched
+seed/split comparison; the reserved test partitions remain untouched.
