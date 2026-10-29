@@ -71,6 +71,12 @@ landed inside that historical range. It is the reproducible mechanics baseline.
 
 ## Current interpretation
 
+NB-057 completed the 63-channel submission-branch portability test at 16.15%
+public subject-aggregated Top-5, above matched NB-050's 13.60%. It is a
+one-seed candidate pending official package replay and a seed-34 replication;
+it is not directly comparable with strict Xu2025 validation scores. NB-058 and
+NB-059 are the next strict-branch teacher/student training and evaluation pair.
+
 - NB-001 verified reproducible local training and checkpoint retention on
   Xu2024Alljoined.
 - NB-004 verified the 63-channel warm-up path, including a complete official
@@ -164,6 +170,9 @@ Use these repository files at different levels of detail:
 - `docs/27-strict-multisplit-baseline-and-next-steps.md`: strict multi-split
   EEGNet evidence, the NB-032/NB-033 replication decision, and the high-upside
   representation/subject-transfer track; and
+- `docs/35-teacher-student-distillation-decision.md`: the agreed post-NB-057
+  strict-branch distillation decision and why decoder RL is not the current
+  training strategy; and
 - `experiments/direction.md`: current strategy and next experiment; and
 - `experiments/plan.md`: ordered execution plan.
 

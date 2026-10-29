@@ -315,9 +315,27 @@ second split, seed 33). The strict recipe is now supported by three positive
 paired development comparisons across two participant/image splits and seeds
 33/34; no reserved test data was used.
 
-NB-057 transfers the complete recipe to the distinct 63-channel,
-submission-compatible Gifford2022Large branch, holding NB-050's 40-epoch,
-ten-window-hour, seed-33 contract fixed. It is a public submission-branch
-portability test against NB-050's 13.60%, not a direct comparison with strict
-Xu2025 scores. The 32-channel strict and 63-channel submission branches remain
-separate in reporting.
+NB-057 completed the distinct 63-channel, submission-compatible
+Gifford2022Large portability test. Holding NB-050's 40-epoch, ten-window-hour,
+seed-33 contract fixed, the normalization-then-24/120-mask recipe reached
+16.15% public subject-aggregated Top-5 versus NB-050's 13.60% (+2.55 points).
+This is the strongest current submission candidate, but is one seed and one
+public split; it is not a strict-Xu2025 comparison. After the current strict
+NB-058/NB-059 sequence, replicate the same 63-channel recipe with model/data
+seed 34 before treating it as a robust submission-branch improvement. Package
+the exact physical tested checkpoint and run official local replay before any
+upload. The two branches remain separate in reporting.
+
+The agreed next strict-branch test is NB-058/NB-059:
+born-again EEGNet self-distillation. NB-058 will hold NB-055's second strict
+manifest, seed-33 model/data order, 30-epoch ten-window-hour budget, zero-worker
+profile, and normalization-then-24/120-mask input recipe fixed. It trains a
+fresh student with the ordinary fixed-DINOv2 retrieval loss plus a fixed,
+training-only KL term from a frozen NB-055 teacher. NB-059 will judge the
+selected student using the existing validation-only 200-image full-gallery
+retrieval, with NB-056's matched 8.00% Top-5 as the comparator. Teacher and
+student use the same transformed EEG input during training; only the student
+is retained for inference, and no identity or cross-window state is introduced.
+This is an `investigate` one-seed objective change, not a promotion gate.
+See `docs/35-teacher-student-distillation-decision.md` for the exact proposed
+loss, provenance, resume, and evaluation requirements.

@@ -9,6 +9,7 @@ public 200-image test gallery.  The test loader is deliberately disabled.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import shutil
@@ -349,6 +350,12 @@ def main() -> None:
                         help="Training objective; the multi-positive setting groups duplicate fixed image targets")
     parser.add_argument("--contrastive-temperature", type=float, default=0.07,
                         help="Fixed temperature for --objective multi-positive-infonce")
+    parser.add_argument("--distill-teacher-checkpoint", type=Path,
+                        help="Frozen same-contract teacher checkpoint; enables training-only self-distillation")
+    parser.add_argument("--distill-weight", type=float, default=0.25,
+                        help="Multiplier for the teacher/student batch-similarity KL term")
+    parser.add_argument("--distill-temperature", type=float, default=0.07,
+                        help="Temperature for teacher/student batch-similarity distributions")
     parser.add_argument("--manifest-reference", type=Path,
                         help="Existing manifest that must exactly match the generated split")
     parser.add_argument("--must-differ-from-manifest", type=Path,
@@ -368,6 +375,16 @@ def main() -> None:
         raise ValueError("--optimizer-lr must be positive when provided")
     if args.scheduler_max_lr is not None and args.scheduler_max_lr <= 0:
         raise ValueError("--scheduler-max-lr must be positive when provided")
+    if args.distill_weight < 0:
+        raise ValueError("--distill-weight must be non-negative")
+    if args.distill_temperature <= 0:
+        raise ValueError("--distill-temperature must be positive")
+    if args.distill_teacher_checkpoint is not None:
+        args.distill_teacher_checkpoint = args.distill_teacher_checkpoint.resolve()
+        if not args.distill_teacher_checkpoint.is_file():
+            raise FileNotFoundError(f"Teacher checkpoint not found: {args.distill_teacher_checkpoint}")
+    if args.distill_teacher_checkpoint is not None and args.subject_adversary_strength:
+        raise ValueError("Combine self-distillation and source-subject adversary only in a separately predeclared run")
     if not 0.0 <= args.channel_dropout_p < 1.0:
         raise ValueError("--channel-dropout-p must be in [0, 1)")
     if args.expected_time_samples < 2:
@@ -531,6 +548,13 @@ def main() -> None:
             "optimizer_lr_override": args.optimizer_lr,
             "scheduler_max_lr_override": args.scheduler_max_lr,
             "abort_on_nonfinite": args.abort_on_nonfinite,
+            "distillation": None if args.distill_teacher_checkpoint is None else {
+                "teacher_checkpoint": str(args.distill_teacher_checkpoint),
+                "teacher_sha256": _sha256(args.distill_teacher_checkpoint),
+                "weight": args.distill_weight,
+                "temperature": args.distill_temperature,
+                "policy": "training-only frozen teacher; strict model-state load is verified before fit",
+            },
         }, indent=2))
         if preset_contract is not None:
             print(json.dumps({"preset_declared_input_contract": preset_contract}, indent=2, default=str))
@@ -733,6 +757,13 @@ def main() -> None:
                 ),
                 "runtime_override": args.objective != "clip-single-positive",
             },
+            "distillation": None if args.distill_teacher_checkpoint is None else {
+                "teacher_checkpoint": str(args.distill_teacher_checkpoint),
+                "teacher_sha256": _sha256(args.distill_teacher_checkpoint),
+                "weight": args.distill_weight,
+                "temperature": args.distill_temperature,
+                "policy": "training-only KL over current-batch teacher/student similarities to fixed targets; teacher excluded from student checkpoint and inference",
+            },
         },
         "review_epochs": [epoch for epoch in (20, args.epochs) if epoch <= args.epochs],
         "manifest_reference": None if manifest_reference is None else {
@@ -882,6 +913,73 @@ def main() -> None:
                 probability=args.channel_dropout_p,
                 expected_channels_per_32_channel_example=32 * args.channel_dropout_p,
                 policy="training-only; whole channel constant across window; zero mask",
+            )
+        if args.distill_teacher_checkpoint is not None:
+            # Keep the teacher out of BrainModule's registered children so its
+            # tensors cannot leak into student checkpoints or inference.
+            teacher_state = torch.load(
+                args.distill_teacher_checkpoint, map_location="cpu", weights_only=False
+            )
+            teacher_model_state = {
+                key.removeprefix("model."): value
+                for key, value in teacher_state.get("state_dict", {}).items()
+                if key.startswith("model.")
+            }
+            if not teacher_model_state:
+                raise RuntimeError("Distillation teacher checkpoint contains no BrainModule model state")
+            teacher_model = copy.deepcopy(self._brain_module.model)
+            teacher_model.load_state_dict(teacher_model_state, strict=True)
+            teacher_model.requires_grad_(False)
+            teacher_model.eval()
+            original_run_step = self._brain_module._run_step
+
+            def distillation_training_step(module, batch, batch_idx):
+                retrieval_loss, student_prediction, targets = original_run_step(
+                    batch, step_name="train", batch_idx=batch_idx
+                )
+                # _forward_inputs includes the configured stateless transform;
+                # no training augmentation is active in NB-058. The copied
+                # teacher stays a closure, never a serialized child module.
+                inputs = module._forward_inputs(batch)
+                teacher_parameter = next(teacher_model.parameters(), None)
+                if teacher_parameter is not None and teacher_parameter.device != student_prediction.device:
+                    teacher_model.to(student_prediction.device)
+                teacher_model.eval()
+                with torch.no_grad():
+                    teacher_prediction = teacher_model(**inputs)
+                if teacher_prediction.shape != student_prediction.shape or targets.shape != student_prediction.shape:
+                    raise RuntimeError(
+                        "Distillation requires matching window-level teacher, student, and target embeddings; got "
+                        f"teacher={tuple(teacher_prediction.shape)}, student={tuple(student_prediction.shape)}, "
+                        f"targets={tuple(targets.shape)}"
+                    )
+                teacher_scores = F.normalize(teacher_prediction, dim=-1) @ F.normalize(targets, dim=-1).transpose(0, 1)
+                student_scores = F.normalize(student_prediction, dim=-1) @ F.normalize(targets, dim=-1).transpose(0, 1)
+                temperature = args.distill_temperature
+                distillation_loss = F.kl_div(
+                    F.log_softmax(student_scores / temperature, dim=-1),
+                    F.softmax(teacher_scores / temperature, dim=-1),
+                    reduction="batchmean",
+                ) * (temperature ** 2)
+                total_loss = retrieval_loss + args.distill_weight * distillation_loss
+                module.log("train/distillation_loss", distillation_loss, on_step=True, on_epoch=True,
+                           logger=True, prog_bar=False, batch_size=targets.shape[0])
+                module.log("train/loss_total", total_loss, on_step=True, on_epoch=True,
+                           logger=True, prog_bar=True, batch_size=targets.shape[0])
+                return total_loss
+
+            self._brain_module.training_step = MethodType(
+                distillation_training_step, self._brain_module
+            )
+            event(
+                "self_distillation",
+                teacher_checkpoint=str(args.distill_teacher_checkpoint),
+                teacher_sha256=_sha256(args.distill_teacher_checkpoint),
+                teacher_epoch=teacher_state.get("epoch"),
+                teacher_step=teacher_state.get("global_step"),
+                weight=args.distill_weight,
+                temperature=args.distill_temperature,
+                policy="training only; frozen teacher, same transformed EEG input, batch-target similarity KL; teacher excluded from student checkpoint and inference",
             )
         if args.subject_adversary_strength:
             # The subject encoder is prepared from all public events before
