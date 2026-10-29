@@ -309,10 +309,10 @@ branch and 63-channel submission branch explicitly separate.
 
 NB-052 completed the strict retrieval measurement for NB-051: its 7.75%
 subject-aggregated Top-5 exceeds paired NB-039's 7.00% by 0.75 points on the
-same second-split 200-image gallery. This is promising one-split evidence,
-not a promotion. NB-053 is the next 32-channel training run: reproduce the
-same normalization-before-24/120-mask intervention on the first strict
-manifest with the exact NB-030 seed-33 setup, then judge its selected
-checkpoint by a validation-only full-gallery result against NB-031's 6.25%.
-Promote only if that paired replication is also positive; the reserved test
-partitions remain untouched.
+same second-split 200-image gallery. NB-053 completed the paired first-split
+training replication with a 0.6051206 selected proxy, but proxy rank is not a
+promotion result. NB-054 is now the required read-only full-gallery evaluation
+of NB-053's physical selected checkpoint with the exact normalization-before-
+24/120-mask inference policy, against NB-031's 6.25% Top-5. Promote only if
+this second paired result is also positive; the reserved test partitions remain
+untouched.
