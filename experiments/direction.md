@@ -307,10 +307,10 @@ the exact physical epoch-38 `best.ckpt`, run the official local submission
 replay, and upload only if that replay passes. Keep the 32-channel research
 branch and 63-channel submission branch explicitly separate.
 
-For the next 32-channel research test, NB-051 keeps the promoted masked
-strict EEGNet configuration and exact NB-026 manifest fixed, then adds only a
-stateless per-window/per-channel temporal normalization before the fixed mask.
-It tests source-scale/offset removal without participant identity, test-time
-adaptation, or cross-window state. Judge it by a subsequent validation-only
-full-gallery retrieval result against the 7.00% baseline; do not use batch rank
-as a promotion result.
+NB-051 completed the 32-channel normalization training run cleanly. Its
+selected batch-rank proxy (0.5911862) exceeds paired NB-038's 0.5705749, but
+this does not establish retrieval quality. NB-052 is therefore the next
+read-only step: full-gallery validation of the physical epoch-24 selected
+checkpoint with the exact normalization-then-24/120-mask inference order,
+against NB-039's 7.00% Top-5. It must pass that measurement before a
+first-split replication or any promotion; batch rank alone remains insufficient.

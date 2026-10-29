@@ -24,6 +24,7 @@ from run_nb002 import _install_windows_resource_shim
 from run_nb017 import (
     EXPECTED_TIME_SAMPLES,
     MultiPositiveInfoNCELoss,
+    PerWindowChannelNormalize,
     PreStimulusZeroMask,
     SourceSubjectAdversary,
 )
@@ -76,6 +77,8 @@ def main() -> None:
     parser.add_argument("--check-only", action="store_true", help="Validate sources; do not evaluate")
     parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0,
                         help="Leading preprocessed samples zeroed for every evaluation forward pass")
+    parser.add_argument("--per-window-channel-normalize", action="store_true",
+                        help="Standardize every channel from its own window before any temporal mask")
     parser.add_argument("--expected-time-samples", type=int, default=EXPECTED_TIME_SAMPLES,
                         help="Expected EEG time-axis length; 120 for EEGNet and 256 for BENDR")
     parser.add_argument("--subject-adversary-hidden-width", type=int,
@@ -182,6 +185,21 @@ def main() -> None:
                 "expected_time_samples": args.expected_time_samples,
                 "policy": "post-preprocessing; validation-only retrieval forward pass; shape preserved",
             }, indent=2))
+        if args.per_window_channel_normalize:
+            normalizer = PerWindowChannelNormalize()
+            probe = torch.arange(
+                2 * 3 * args.expected_time_samples, dtype=torch.float32
+            ).reshape(2, 3, args.expected_time_samples)
+            normalized = normalizer(probe)
+            if not torch.isfinite(normalized).all() or not torch.allclose(
+                normalized.mean(dim=-1), torch.zeros(2, 3), atol=1e-6
+            ):
+                raise RuntimeError("Per-window channel normalization preflight failed")
+            print(json.dumps({
+                "per_window_channel_normalize": True,
+                "std_floor": normalizer.std_floor,
+                "policy": "post-preprocessing, before temporal masking, validation-only retrieval; no identity or cross-window state",
+            }, indent=2))
         if args.subject_adversary_hidden_width is not None:
             print(json.dumps({
                 "source_subject_adversary": {
@@ -260,6 +278,15 @@ def main() -> None:
             "expected_time_samples": args.expected_time_samples,
             "policy": "post-preprocessing in every evaluation forward pass; shape preserved",
         },
+        "per_window_channel_normalization": {
+            "enabled": args.per_window_channel_normalize,
+            "std_floor": 1e-4 if args.per_window_channel_normalize else None,
+            "policy": (
+                "post-preprocessing, before temporal masking, every evaluation forward pass; "
+                "no identity or cross-window state"
+                if args.per_window_channel_normalize else "disabled"
+            ),
+        },
         "source_subject_adversary": {
             "checkpoint_tensor_count": len(adversary_keys),
             "hidden_width": args.subject_adversary_hidden_width,
@@ -301,18 +328,24 @@ def main() -> None:
                 hidden_width=args.subject_adversary_hidden_width,
                 n_subjects=16,
             )
-        if args.pre_stimulus_mask_samples:
+        if args.per_window_channel_normalize or args.pre_stimulus_mask_samples:
+            window_normalizer = PerWindowChannelNormalize() if args.per_window_channel_normalize else None
             temporal_mask = PreStimulusZeroMask(
                 args.pre_stimulus_mask_samples, args.expected_time_samples
-            )
+            ) if args.pre_stimulus_mask_samples else None
             original_forward_inputs = self._brain_module._forward_inputs
 
-            def masked_forward_inputs(module, batch):
+            def transformed_forward_inputs(module, batch):
                 inputs = original_forward_inputs(batch)
-                inputs[module._input_name] = temporal_mask(inputs[module._input_name])
+                neuro = inputs[module._input_name]
+                if window_normalizer is not None:
+                    neuro = window_normalizer(neuro)
+                if temporal_mask is not None:
+                    neuro = temporal_mask(neuro)
+                inputs[module._input_name] = neuro
                 return inputs
 
-            self._brain_module._forward_inputs = MethodType(masked_forward_inputs, self._brain_module)
+            self._brain_module._forward_inputs = MethodType(transformed_forward_inputs, self._brain_module)
         if ensemble_checkpoint is not None:
             # Registering the second model on BrainModule would make strict
             # loading expect its tensors in the primary checkpoint. Keep it in
