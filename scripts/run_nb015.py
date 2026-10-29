@@ -9,8 +9,10 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from types import MethodType
 
 from run_nb002 import _install_windows_resource_shim
+from run_nb017 import EXPECTED_TIME_SAMPLES, PerWindowChannelNormalize, PreStimulusZeroMask
 
 
 class TeeStream:
@@ -56,9 +58,21 @@ def main() -> None:
     parser.add_argument("--max-neuro-hours-per-epoch", type=float, default=10)
     parser.add_argument("--expected-source-name",
                         help="Fail preflight unless the source config names this dataset")
+    parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0,
+                        help="Leading post-preprocessing EEG samples to zero in every forward pass")
+    parser.add_argument("--per-window-channel-normalize", action="store_true",
+                        help="Standardize every channel from its own window before temporal masking")
+    parser.add_argument("--expected-time-samples", type=int, default=EXPECTED_TIME_SAMPLES,
+                        help="Expected EEG time-axis length for optional transforms")
     args = parser.parse_args()
     if args.epochs < 1 or args.max_neuro_hours_per_epoch <= 0:
         raise ValueError("--epochs and --max-neuro-hours-per-epoch must be positive")
+    if args.expected_time_samples < 2:
+        raise ValueError("--expected-time-samples must be at least 2")
+    if not 0 <= args.pre_stimulus_mask_samples < args.expected_time_samples:
+        raise ValueError(
+            "--pre-stimulus-mask-samples must be in [0, expected-time-samples)"
+        )
     repo = Path(__file__).resolve().parents[1]
     resume_checkpoint = args.resume.resolve() if args.resume else None
     if resume_checkpoint is not None and not resume_checkpoint.is_file():
@@ -97,6 +111,28 @@ def main() -> None:
             "model_seed": args.model_seed, "data_seed": args.data_seed,
             "epochs": args.epochs, "max_neuro_hours_per_epoch": args.max_neuro_hours_per_epoch,
         }, indent=2))
+        if args.per_window_channel_normalize:
+            import torch
+            normalizer = PerWindowChannelNormalize()
+            probe = torch.arange(
+                2 * 3 * args.expected_time_samples, dtype=torch.float32
+            ).reshape(2, 3, args.expected_time_samples)
+            normalized = normalizer(probe)
+            if not torch.isfinite(normalized).all() or not torch.allclose(
+                normalized.mean(dim=-1), torch.zeros(2, 3), atol=1e-6
+            ):
+                raise RuntimeError("Per-window channel normalization preflight failed")
+            print(json.dumps({
+                "per_window_channel_normalize": True,
+                "std_floor": normalizer.std_floor,
+                "policy": "post-preprocessing, before temporal masking, train/validation/test; no identity or cross-window state",
+            }, indent=2))
+        if args.pre_stimulus_mask_samples:
+            print(json.dumps({
+                "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
+                "expected_time_samples": args.expected_time_samples,
+                "policy": "post-preprocessing, after normalization, train/validation/test; shape preserved",
+            }, indent=2))
         print(f"{args.experiment_id} launcher preflight passed; no training started.")
         return
     if args.output.exists() and resume_checkpoint is None:
@@ -142,6 +178,12 @@ def main() -> None:
         "training": {"epochs": args.epochs, "max_neuro_hours_per_epoch": args.max_neuro_hours_per_epoch},
         "seeds": {"model": args.model_seed, "data": args.data_seed},
         "data_num_workers": 0, "validation": "full set every epoch",
+        "transforms": {
+            "per_window_channel_normalize": args.per_window_channel_normalize,
+            "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
+            "expected_time_samples": args.expected_time_samples,
+            "order": "existing preprocessing -> per-window normalization -> temporal mask -> EEGNet",
+        },
         "selection": "maximize val/batch_inv_norm_rank_mean", "test": "once after training only",
     }, indent=2), encoding="utf-8")
     if resume_state is not None:
@@ -181,6 +223,36 @@ def main() -> None:
         return trainer
 
     def fit(self, trainer, train_loader, valid_loader):
+        assert self._brain_module is not None
+        if args.per_window_channel_normalize or args.pre_stimulus_mask_samples:
+            temporal_mask = (
+                PreStimulusZeroMask(args.pre_stimulus_mask_samples, args.expected_time_samples)
+                if args.pre_stimulus_mask_samples else None
+            )
+            window_normalizer = PerWindowChannelNormalize() if args.per_window_channel_normalize else None
+            original_forward_inputs = self._brain_module._forward_inputs
+
+            def transformed_forward_inputs(module, batch):
+                inputs = original_forward_inputs(batch)
+                neuro = inputs[module._input_name]
+                if window_normalizer is not None:
+                    neuro = window_normalizer(neuro)
+                if temporal_mask is not None:
+                    neuro = temporal_mask(neuro)
+                inputs[module._input_name] = neuro
+                return inputs
+
+            self._brain_module._forward_inputs = MethodType(
+                transformed_forward_inputs, self._brain_module
+            )
+            if window_normalizer is not None:
+                event("per_window_channel_normalization", std_floor=window_normalizer.std_floor,
+                      policy="post-preprocessing, per-window/per-channel temporal standardization; train, validation, and test; no identity or cross-window state")
+            if temporal_mask is not None:
+                event("pre_stimulus_zero_mask", masked_samples=args.pre_stimulus_mask_samples,
+                      expected_time_samples=args.expected_time_samples,
+                      masked_interval_s=[-0.2, 0.0],
+                      policy="applied after per-window normalization; train, validation, and test; shape preserved")
         if self.validate_before_training and resume_checkpoint is None:
             trainer.validate(model=self._brain_module, dataloaders=[valid_loader])
         return trainer.fit(model=self._brain_module, train_dataloaders=train_loader,

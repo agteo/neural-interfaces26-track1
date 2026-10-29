@@ -307,12 +307,17 @@ the exact physical epoch-38 `best.ckpt`, run the official local submission
 replay, and upload only if that replay passes. Keep the 32-channel research
 branch and 63-channel submission branch explicitly separate.
 
-NB-052 and NB-054 promote the exact stateless normalization-before-24/120-mask
-recipe as the strict EEGNet comparison component: both reached 7.75%
-subject-aggregated Top-5, improving their paired masked baselines by 0.75 and
-1.50 points on the second and first strict splits respectively. NB-055 then
-completed the seed-33 second-split control, selecting a 0.5948641 proxy state
-versus paired NB-032's 0.5627516. NB-056 is the required read-only 200-image
-full-gallery evaluation of that physical checkpoint against NB-033's 7.00%
-baseline. If positive, it confirms the normalization gain under a fully matched
-seed/split comparison; the reserved test partitions remain untouched.
+NB-052, NB-054, and NB-056 promote the exact stateless normalization-before-
+24/120-mask recipe as the strict EEGNet comparison component. Its full-gallery
+Top-5 gains over paired masked baselines are +0.75 points (second split,
+seed 34), +1.50 points (first split, seed 33), and +1.00 point (fully matched
+second split, seed 33). The strict recipe is now supported by three positive
+paired development comparisons across two participant/image splits and seeds
+33/34; no reserved test data was used.
+
+NB-057 transfers the complete recipe to the distinct 63-channel,
+submission-compatible Gifford2022Large branch, holding NB-050's 40-epoch,
+ten-window-hour, seed-33 contract fixed. It is a public submission-branch
+portability test against NB-050's 13.60%, not a direct comparison with strict
+Xu2025 scores. The 32-channel strict and 63-channel submission branches remain
+separate in reporting.
