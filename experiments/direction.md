@@ -354,12 +354,17 @@ mean rank rose in both comparisons.
 Promote this *fixed* cross-seed distillation recipe as a strict EEGNet research
 component: training-only frozen teacher, batch-target KL, weight 1,000, and
 temperature 0.07, atop normalization then the 24/120 mask. This is not a
-sealed-test claim and does not license tuning the coefficient on either
-development split. The next gate is independent confirmation on a third
-predeclared development participant/image split: train a seed-33 no-teacher
-teacher first to establish the new manifest, then train a seed-34 no-teacher
-control and a seed-34 student with that frozen teacher. Evaluate both selected
-students by the same validation-only 200-image full-gallery retrieval. The
-distillation difference on that previously unused split decides whether to
-retain the recipe for submission-branch work; a flat or negative result closes
-this branch and returns to the NB-057 seed-34 submission replication.
+sealed-test claim and does not license tuning the coefficient on any
+development split. The third predeclared development cell completed the gate:
+NB-071 reached 7.50% versus NB-070's 6.50% (+1.00 point). Together with
+NB-062 (+1.00) and NB-066 (+0.50), the fixed recipe is positive on all three
+paired development comparisons.
+
+The next separately predeclared test is the 63-channel submission branch. NB-072
+first repeats the complete NB-057 normalized-and-masked high-exposure contract
+with fresh model/data seed 34 and no teacher, establishing the necessary
+matched public control. Only after it completes should a seed-34 student be
+trained with frozen NB-057 seed-33 supervision, unchanged KL weight 1,000 and
+temperature 0.07. Its public result and official package replay decide whether
+the strict-branch gain transfers to the actual submission contract. This is a
+new dataset/domain test; do not presume the strict result transfers.
