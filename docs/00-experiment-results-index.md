@@ -77,6 +77,10 @@ one-seed candidate pending official package replay and a seed-34 replication;
 it is not directly comparable with strict Xu2025 validation scores. NB-058 and
 NB-059 are the next strict-branch teacher/student training and evaluation pair.
 
+NB-058/NB-059 then completed and rejected the first frozen-teacher KL recipe:
+7.50% strict Top-5 versus the matched 8.00% baseline. NB-060 is a read-only
+loss-scale calibration before one bounded, seed-34 paired distillation test.
+
 - NB-001 verified reproducible local training and checkpoint retention on
   Xu2024Alljoined.
 - NB-004 verified the 63-channel warm-up path, including a complete official

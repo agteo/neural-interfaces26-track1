@@ -41,6 +41,21 @@ This is not AlphaGo-style self-play and not a replacement for the ordinary
 retrieval target. The fixed DINOv2 image embedding remains the ground-truth
 training target. The teacher supplies an additional, soft training signal.
 
+## First result and revised test
+
+NB-058/NB-059 tested the first implementation with teacher coefficient 0.25
+and temperature 0.07. Its strict full-gallery Top-5 was 7.50%, below the
+matched NB-056 baseline's 8.00%. This rejects that exact recipe, but not
+distillation in general: the selected-event raw KL was only 0.0000900 beside
+retrieval loss 4.1016. Its weighted contribution was therefore negligible.
+
+NB-060 is a read-only calibration of those retained values. It predeclares
+weight 1,000 for one further meaningful paired run: this makes the teacher
+term about 2.19% of retrieval loss, close to the 2% target. The next student
+will use model/data seed 34 and be compared with its existing matched
+normalized-and-masked baseline, NB-051/NB-052 at 7.75%. Do not explore more
+weights on this same split.
+
 ## What runs in NB-058
 
 For each training batch, the same transformed EEG windows go to two models:

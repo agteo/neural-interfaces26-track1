@@ -339,3 +339,12 @@ is retained for inference, and no identity or cross-window state is introduced.
 This is an `investigate` one-seed objective change, not a promotion gate.
 See `docs/35-teacher-student-distillation-decision.md` for the exact proposed
 loss, provenance, resume, and evaluation requirements.
+
+NB-058/NB-059 rejected the first frozen-NB-055 teacher recipe at 7.50%
+strict Top-5 versus NB-056's 8.00%. Its coefficient 0.25 made the teacher
+term negligible relative to retrieval loss, so this is not a general
+distillation rejection. NB-060 is the read-only calibration that predeclares
+weight 1,000 (about a 2% loss contribution) for one seed-34 paired strict
+student test against the existing NB-051/NB-052 7.75% baseline. After that
+bounded test and its retrieval evaluation, return to the NB-057 seed-34
+submission-branch replication; do not conduct open-ended same-split tuning.
