@@ -343,8 +343,20 @@ loss, provenance, resume, and evaluation requirements.
 NB-058/NB-059 rejected the first frozen-NB-055 teacher recipe at 7.50%
 strict Top-5 versus NB-056's 8.00%. Its coefficient 0.25 made the teacher
 term negligible relative to retrieval loss, so this is not a general
-distillation rejection. NB-060 is the read-only calibration that predeclares
-weight 1,000 (about a 2% loss contribution) for one seed-34 paired strict
-student test against the existing NB-051/NB-052 7.75% baseline. After that
-bounded test and its retrieval evaluation, return to the NB-057 seed-34
-submission-branch replication; do not conduct open-ended same-split tuning.
+distillation rejection. NB-060 then predeclared weight 1,000 (about a 2% loss
+contribution) for one seed-34 paired strict student test. NB-061/NB-062
+completed that test and reached 8.75% subject-aggregated full-gallery Top-5,
+versus the matched NB-052 normalized/masked baseline's 7.75% (+1.00 point);
+inverse normalized mean rank also increased from 0.6697237 to 0.6741834.
+
+Retain calibrated cross-seed distillation as `investigate`, not promoted. The
+first strict split lacks a seed-34 normalized/masked control, so NB-063 must
+first establish that exact control (same seed, manifest, transform, objective,
+and budget; no teacher). Only then run the identical first-split seed-34
+student with a frozen seed-33 NB-053 teacher at weight 1,000 / temperature
+0.07 and evaluate its selected checkpoint. This gives a clean paired
+replication rather than confounding distillation with model seed. Do not tune
+the coefficient between these runs. If the paired first-split result is
+positive, promote the recipe for further independent testing; if it is flat or
+negative, close this bounded branch and return to the NB-057 seed-34
+submission-branch replication.
