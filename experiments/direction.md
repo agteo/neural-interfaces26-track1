@@ -344,19 +344,22 @@ NB-058/NB-059 rejected the first frozen-NB-055 teacher recipe at 7.50%
 strict Top-5 versus NB-056's 8.00%. Its coefficient 0.25 made the teacher
 term negligible relative to retrieval loss, so this is not a general
 distillation rejection. NB-060 then predeclared weight 1,000 (about a 2% loss
-contribution) for one seed-34 paired strict student test. NB-061/NB-062
-completed that test and reached 8.75% subject-aggregated full-gallery Top-5,
-versus the matched NB-052 normalized/masked baseline's 7.75% (+1.00 point);
-inverse normalized mean rank also increased from 0.6697237 to 0.6741834.
+contribution) for paired seed-34 strict student tests. NB-061/NB-062 reached
+8.75% subject-aggregated full-gallery Top-5 versus NB-052's matched 7.75%
+(+1.00 point) on the second split. NB-063/NB-064 then created the necessary
+seed-34 first-split no-teacher control (6.00%), and NB-065/NB-066 reached
+6.50% with the exact frozen NB-053 teacher (+0.50 point). Inverse normalized
+mean rank rose in both comparisons.
 
-Retain calibrated cross-seed distillation as `investigate`, not promoted. The
-first strict split lacks a seed-34 normalized/masked control, so NB-063 must
-first establish that exact control (same seed, manifest, transform, objective,
-and budget; no teacher). Only then run the identical first-split seed-34
-student with a frozen seed-33 NB-053 teacher at weight 1,000 / temperature
-0.07 and evaluate its selected checkpoint. This gives a clean paired
-replication rather than confounding distillation with model seed. Do not tune
-the coefficient between these runs. If the paired first-split result is
-positive, promote the recipe for further independent testing; if it is flat or
-negative, close this bounded branch and return to the NB-057 seed-34
-submission-branch replication.
+Promote this *fixed* cross-seed distillation recipe as a strict EEGNet research
+component: training-only frozen teacher, batch-target KL, weight 1,000, and
+temperature 0.07, atop normalization then the 24/120 mask. This is not a
+sealed-test claim and does not license tuning the coefficient on either
+development split. The next gate is independent confirmation on a third
+predeclared development participant/image split: train a seed-33 no-teacher
+teacher first to establish the new manifest, then train a seed-34 no-teacher
+control and a seed-34 student with that frozen teacher. Evaluate both selected
+students by the same validation-only 200-image full-gallery retrieval. The
+distillation difference on that previously unused split decides whether to
+retain the recipe for submission-branch work; a flat or negative result closes
+this branch and returns to the NB-057 seed-34 submission replication.

@@ -243,8 +243,12 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build_manifest(source: Path, split_seed: int = DEFAULT_SPLIT_SEED) -> dict:
-    """Construct a fully materialized deterministic split from cached metadata."""
+def build_manifest(
+    source: Path,
+    split_seed: int = DEFAULT_SPLIT_SEED,
+    exclude_validation_manifests: tuple[Path, ...] = (),
+) -> dict:
+    """Construct a deterministic split, optionally excluding prior validation cells."""
     events = pd.read_parquet(source)
     images = events.loc[
         (events["type"] == "Image") & events["label"].isin(["stim_train", "stim_test"]),
@@ -263,7 +267,31 @@ def build_manifest(source: Path, split_seed: int = DEFAULT_SPLIT_SEED) -> dict:
     test_images = sorted(images.loc[images.label == "stim_test", "filepath"].unique().tolist())
     if len(train_stimuli) != 16540 or len(test_images) != 200:
         raise RuntimeError(f"Unexpected gallery sizes: train={len(train_stimuli)}, test={len(test_images)}")
-    validation_images = sorted(rng.choice(train_stimuli, size=VALIDATION_GALLERY_SIZE, replace=False).tolist())
+    excluded_subjects: set[str] = set()
+    excluded_images: set[str] = set()
+    exclusion_provenance = []
+    for path in exclude_validation_manifests:
+        prior = json.loads(path.read_text(encoding="utf-8"))
+        prior_split = prior["split"]
+        excluded_subjects.update(prior_split["validation_subjects"])
+        excluded_images.update(prior_split["validation_images"])
+        exclusion_provenance.append({
+            "path": str(path.resolve()),
+            "sha256": _sha256(path),
+        })
+    if set(validation_subjects) & excluded_subjects:
+        raise RuntimeError(
+            "Generated validation participants overlap an excluded validation manifest; "
+            "choose a different split seed"
+        )
+    eligible_validation_images = np.asarray(
+        sorted(set(train_stimuli) - excluded_images)
+    )
+    if len(eligible_validation_images) < VALIDATION_GALLERY_SIZE:
+        raise RuntimeError("Insufficient images after excluding prior validation galleries")
+    validation_images = sorted(
+        rng.choice(eligible_validation_images, size=VALIDATION_GALLERY_SIZE, replace=False).tolist()
+    )
     validation_set = set(validation_images)
     train_images = sorted(set(train_stimuli) - validation_set)
 
@@ -285,6 +313,7 @@ def build_manifest(source: Path, split_seed: int = DEFAULT_SPLIT_SEED) -> dict:
         "source_metadata": str(source.resolve()),
         "source_metadata_sha256": _sha256(source),
         "seed": split_seed,
+        "excluded_prior_validation": exclusion_provenance,
         "split": {
             "train_subjects": train_subjects,
             "validation_subjects": validation_subjects,
@@ -358,6 +387,8 @@ def main() -> None:
                         help="Temperature for teacher/student batch-similarity distributions")
     parser.add_argument("--manifest-reference", type=Path,
                         help="Existing manifest that must exactly match the generated split")
+    parser.add_argument("--exclude-validation-manifest", type=Path, action="append", default=[],
+                        help="Prior manifest whose validation participants and images are excluded")
     parser.add_argument("--must-differ-from-manifest", type=Path,
                         help="Existing manifest whose validation people and images must differ")
     parser.add_argument("--experiment-id", default="NB-017", help=argparse.SUPPRESS)
@@ -422,7 +453,15 @@ def main() -> None:
     source = repo.parent / "cache/name=Xu2025Alljoined-b7782d64/cache/data/__exca_no_input__-3a94afcb.parquet"
     if not source.is_file():
         raise FileNotFoundError(f"Cached Xu2025 metadata not found: {source}")
-    manifest = build_manifest(source, split_seed=args.split_seed)
+    exclusion_manifests = tuple(path.resolve() for path in args.exclude_validation_manifest)
+    for path in exclusion_manifests:
+        if not path.is_file():
+            raise FileNotFoundError(f"Excluded validation manifest does not exist: {path}")
+    manifest = build_manifest(
+        source,
+        split_seed=args.split_seed,
+        exclude_validation_manifests=exclusion_manifests,
+    )
     manifest_reference = args.manifest_reference.resolve() if args.manifest_reference else None
     if manifest_reference is not None:
         if not manifest_reference.is_file():
