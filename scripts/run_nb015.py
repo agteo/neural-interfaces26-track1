@@ -64,6 +64,12 @@ def main() -> None:
                         help="Standardize every channel from its own window before temporal masking")
     parser.add_argument("--expected-time-samples", type=int, default=EXPECTED_TIME_SAMPLES,
                         help="Expected EEG time-axis length for optional transforms")
+    parser.add_argument("--distill-teacher-checkpoint", type=Path,
+                        help="Frozen same-contract teacher checkpoint; enables training-only batch-target KL")
+    parser.add_argument("--distill-weight", type=float, default=0.25,
+                        help="Multiplier for the frozen-teacher batch-target KL term")
+    parser.add_argument("--distill-temperature", type=float, default=0.07,
+                        help="Temperature for the teacher/student batch-target KL term")
     args = parser.parse_args()
     if args.epochs < 1 or args.max_neuro_hours_per_epoch <= 0:
         raise ValueError("--epochs and --max-neuro-hours-per-epoch must be positive")
@@ -73,8 +79,20 @@ def main() -> None:
         raise ValueError(
             "--pre-stimulus-mask-samples must be in [0, expected-time-samples)"
         )
+    if args.distill_weight < 0:
+        raise ValueError("--distill-weight must be non-negative")
+    if args.distill_temperature <= 0:
+        raise ValueError("--distill-temperature must be positive")
+    if args.distill_teacher_checkpoint is not None:
+        args.distill_teacher_checkpoint = args.distill_teacher_checkpoint.resolve()
+        if not args.distill_teacher_checkpoint.is_file():
+            raise FileNotFoundError(f"Teacher checkpoint not found: {args.distill_teacher_checkpoint}")
+        teacher_state = _load_resume(args.distill_teacher_checkpoint)
+        if not any(key.startswith("model.") for key in teacher_state["state_dict"]):
+            raise ValueError("Teacher checkpoint contains no BrainModule model state")
     repo = Path(__file__).resolve().parents[1]
     resume_checkpoint = args.resume.resolve() if args.resume else None
+    resume_design = None
     if resume_checkpoint is not None and not resume_checkpoint.is_file():
         raise FileNotFoundError(f"Resume checkpoint does not exist: {resume_checkpoint}")
     if resume_checkpoint is not None:
@@ -83,6 +101,10 @@ def main() -> None:
             args.output = original_output
         elif args.output.resolve() != original_output:
             raise ValueError("A resume must use the checkpoint's original artifact directory")
+        design_path = original_output / "design.json"
+        if not design_path.is_file():
+            raise ValueError("A resume requires the original artifact's design.json")
+        resume_design = json.loads(design_path.read_text(encoding="utf-8"))
     elif args.output is None:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         args.output = repo.parent / "results" / args.experiment_id / stamp
@@ -102,6 +124,39 @@ def main() -> None:
         raise ValueError(
             f"Source dataset mismatch: expected {args.expected_source_name!r}, found {source_name!r}"
         )
+    if resume_design is not None:
+        expected_design = {
+            "experiment_id": args.experiment_id,
+            "source_config": str(source_config),
+            "seeds": {"model": args.model_seed, "data": args.data_seed},
+            "training": {"epochs": args.epochs, "max_neuro_hours_per_epoch": args.max_neuro_hours_per_epoch},
+            "transforms": {
+                "per_window_channel_normalize": args.per_window_channel_normalize,
+                "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
+                "expected_time_samples": args.expected_time_samples,
+            },
+        }
+        for key, expected in expected_design.items():
+            actual = resume_design.get(key)
+            if isinstance(expected, dict):
+                actual = {name: actual.get(name) for name in expected} if isinstance(actual, dict) else actual
+            if actual != expected:
+                raise ValueError(f"Resume artifact design mismatch for {key}: expected {expected!r}, got {actual!r}")
+        recorded_distillation = resume_design.get("distillation")
+        if args.distill_teacher_checkpoint is None:
+            if recorded_distillation is not None:
+                raise ValueError("Resume artifact unexpectedly records distillation")
+        else:
+            expected_distillation = {
+                "teacher_checkpoint": str(args.distill_teacher_checkpoint),
+                "teacher_sha256": hashlib.sha256(args.distill_teacher_checkpoint.read_bytes()).hexdigest(),
+                "weight": args.distill_weight,
+                "temperature": args.distill_temperature,
+            }
+            if not isinstance(recorded_distillation, dict) or any(
+                recorded_distillation.get(key) != value for key, value in expected_distillation.items()
+            ):
+                raise ValueError("Resume artifact distillation policy does not match this launcher")
     if args.check_only:
         if resume_checkpoint is not None:
             state = _load_resume(resume_checkpoint)
@@ -111,6 +166,16 @@ def main() -> None:
             "model_seed": args.model_seed, "data_seed": args.data_seed,
             "epochs": args.epochs, "max_neuro_hours_per_epoch": args.max_neuro_hours_per_epoch,
         }, indent=2))
+        if args.distill_teacher_checkpoint is not None:
+            print(json.dumps({
+                "distillation": {
+                    "teacher_checkpoint": str(args.distill_teacher_checkpoint),
+                    "teacher_sha256": hashlib.sha256(args.distill_teacher_checkpoint.read_bytes()).hexdigest(),
+                    "weight": args.distill_weight,
+                    "temperature": args.distill_temperature,
+                    "policy": "training-only frozen teacher; batch-target KL; teacher excluded from checkpoint and inference",
+                }
+            }, indent=2))
         if args.per_window_channel_normalize:
             import torch
             normalizer = PerWindowChannelNormalize()
@@ -174,6 +239,7 @@ def main() -> None:
         yaml.safe_dump(experiment.model_dump(mode="json")), encoding="utf-8"
     )
     (args.output / "design.json").write_text(json.dumps({
+        "experiment_id": args.experiment_id,
         "source_config": str(source_config), "source_config_sha256": hashlib.sha256(source_config.read_bytes()).hexdigest(),
         "training": {"epochs": args.epochs, "max_neuro_hours_per_epoch": args.max_neuro_hours_per_epoch},
         "seeds": {"model": args.model_seed, "data": args.data_seed},
@@ -183,6 +249,13 @@ def main() -> None:
             "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
             "expected_time_samples": args.expected_time_samples,
             "order": "existing preprocessing -> per-window normalization -> temporal mask -> EEGNet",
+        },
+        "distillation": None if args.distill_teacher_checkpoint is None else {
+            "teacher_checkpoint": str(args.distill_teacher_checkpoint),
+            "teacher_sha256": hashlib.sha256(args.distill_teacher_checkpoint.read_bytes()).hexdigest(),
+            "weight": args.distill_weight,
+            "temperature": args.distill_temperature,
+            "policy": "training-only frozen teacher; batch-target KL; teacher excluded from student checkpoint and inference",
         },
         "selection": "maximize val/batch_inv_norm_rank_mean", "test": "once after training only",
     }, indent=2), encoding="utf-8")
@@ -253,6 +326,68 @@ def main() -> None:
                       expected_time_samples=args.expected_time_samples,
                       masked_interval_s=[-0.2, 0.0],
                       policy="applied after per-window normalization; train, validation, and test; shape preserved")
+        if args.distill_teacher_checkpoint is not None:
+            import copy
+            import torch
+            import torch.nn.functional as F
+
+            teacher_state = torch.load(
+                args.distill_teacher_checkpoint, map_location="cpu", weights_only=False
+            )
+            teacher_model_state = {
+                key.removeprefix("model."): value
+                for key, value in teacher_state["state_dict"].items()
+                if key.startswith("model.")
+            }
+            teacher_model = copy.deepcopy(self._brain_module.model)
+            teacher_model.load_state_dict(teacher_model_state, strict=True)
+            teacher_model.requires_grad_(False)
+            teacher_model.eval()
+            original_run_step = self._brain_module._run_step
+
+            def distillation_training_step(module, batch, batch_idx):
+                retrieval_loss, student_prediction, targets = original_run_step(
+                    batch, step_name="train", batch_idx=batch_idx
+                )
+                inputs = module._forward_inputs(batch)
+                teacher_parameter = next(teacher_model.parameters(), None)
+                if teacher_parameter is not None and teacher_parameter.device != student_prediction.device:
+                    teacher_model.to(student_prediction.device)
+                teacher_model.eval()
+                with torch.no_grad():
+                    teacher_prediction = teacher_model(**inputs)
+                if teacher_prediction.shape != student_prediction.shape or targets.shape != student_prediction.shape:
+                    raise RuntimeError(
+                        "Distillation requires matching teacher, student, and target embeddings; got "
+                        f"teacher={tuple(teacher_prediction.shape)}, student={tuple(student_prediction.shape)}, "
+                        f"targets={tuple(targets.shape)}"
+                    )
+                teacher_scores = F.normalize(teacher_prediction, dim=-1) @ F.normalize(targets, dim=-1).transpose(0, 1)
+                student_scores = F.normalize(student_prediction, dim=-1) @ F.normalize(targets, dim=-1).transpose(0, 1)
+                temperature = args.distill_temperature
+                distillation_loss = F.kl_div(
+                    F.log_softmax(student_scores / temperature, dim=-1),
+                    F.softmax(teacher_scores / temperature, dim=-1),
+                    reduction="batchmean",
+                ) * (temperature ** 2)
+                total_loss = retrieval_loss + args.distill_weight * distillation_loss
+                module.log("train/distillation_loss", distillation_loss, on_step=True, on_epoch=True,
+                           logger=True, prog_bar=False, batch_size=targets.shape[0])
+                module.log("train/loss_total", total_loss, on_step=True, on_epoch=True,
+                           logger=True, prog_bar=True, batch_size=targets.shape[0])
+                return total_loss
+
+            self._brain_module.training_step = MethodType(
+                distillation_training_step, self._brain_module
+            )
+            event(
+                "self_distillation",
+                teacher_checkpoint=str(args.distill_teacher_checkpoint),
+                teacher_sha256=hashlib.sha256(args.distill_teacher_checkpoint.read_bytes()).hexdigest(),
+                teacher_epoch=teacher_state.get("epoch"), teacher_step=teacher_state.get("global_step"),
+                weight=args.distill_weight, temperature=args.distill_temperature,
+                policy="training only; frozen teacher with identical normalized/masked EEG input; batch-target KL; teacher excluded from student checkpoint and inference",
+            )
         if self.validate_before_training and resume_checkpoint is None:
             trainer.validate(model=self._brain_module, dataloaders=[valid_loader])
         return trainer.fit(model=self._brain_module, train_dataloaders=train_loader,
