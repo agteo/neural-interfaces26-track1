@@ -26,6 +26,7 @@ checkpoints/
 artifacts/
 
 # Generated competition outputs and submission archives
+results/
 outputs/
 submissions/*.zip
 *.ckpt

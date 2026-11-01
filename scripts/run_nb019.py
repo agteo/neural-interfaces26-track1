@@ -30,7 +30,7 @@ from run_nb017 import (
 )
 
 
-NB018_ROOT = Path(r"C:\Users\alext\Documents\BCI\results\NB-018\20261027T080236657268Z")
+NB018_ROOT = Path(r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-018\20261027T080236657268Z")
 NB018_CHECKPOINT = NB018_ROOT / "runs" / "nb-018-5406d71c9b06c7d3e6c1" / "best.ckpt"
 
 

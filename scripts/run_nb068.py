@@ -8,8 +8,8 @@ from pathlib import Path
 from run_nb017 import main
 
 
-NB053_MANIFEST = Path(r"C:\Users\alext\Documents\BCI\results\NB-053\20261029T053539967593Z\split-manifest.json")
-NB051_MANIFEST = Path(r"C:\Users\alext\Documents\BCI\results\NB-051\20261029T041248795431Z\split-manifest.json")
+NB053_MANIFEST = Path(r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-053\20261029T053539967593Z\split-manifest.json")
+NB051_MANIFEST = Path(r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-051\20261029T041248795431Z\split-manifest.json")
 
 
 def _take(name: str) -> str:

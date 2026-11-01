@@ -148,7 +148,7 @@ C96240F7A6FD48AB58687755E51350F5B8B6F7894DD04088C05B225229C2D4C5
 On the training computer, the portable resolved configuration is at:
 
 ```text
-C:\Users\alext\Documents\BCI\results\NB-002\20261024T055257Z\resolved-config.yaml
+C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-002\20261024T055257Z\resolved-config.yaml
 ```
 
 The checkpoint is in the external NeuralBench UID directory ending in:

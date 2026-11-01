@@ -13,7 +13,7 @@ import torch
 
 
 CHECKPOINT = Path(
-    r"C:\Users\alext\Documents\BCI\results\NB-057\20261029T090135155264Z"
+    r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-057\20261029T090135155264Z"
     r"\runs\nb-057-9cb7dafd6a6c56f46de2\best.ckpt"
 )
 EXPECTED_SHA256 = "22c76aa4d378c6f668b17d3c326b768ee98246052edffc5fab857ac64f34f8e8"
@@ -28,7 +28,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path(r"C:\Users\alext\Documents\BCI\results\NB-057\submission-seed33"),
+        default=Path(r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-057\submission-seed33"),
         help="Fresh external directory for the upload package",
     )
     args = parser.parse_args()

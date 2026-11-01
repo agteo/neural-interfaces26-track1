@@ -17,7 +17,7 @@ import torch
 
 
 CHECKPOINT = Path(
-    r"C:\Users\alext\Documents\BCI\results\NB-015\20261027T015825662720Z"
+    r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-015\20261027T015825662720Z"
     r"\runs\nb015-096bf83814ebd7c42332\best.ckpt"
 )
 
@@ -31,7 +31,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path(r"C:\Users\alext\Documents\BCI\results\NB-015\submission-seed35"),
+        default=Path(r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-015\submission-seed35"),
         help="Fresh external directory for the upload package",
     )
     args = parser.parse_args()
@@ -42,7 +42,7 @@ def main() -> None:
         raise FileNotFoundError(f"NB-015 checkpoint not found: {CHECKPOINT}")
 
     repo = Path(__file__).resolve().parents[1]
-    template = repo.parent / "results" / "NB-004" / "submission-seed33" / "submission.py"
+    template = repo / "results" / "NB-004" / "submission-seed33" / "submission.py"
     if not template.is_file():
         raise FileNotFoundError(f"Validated EEGNet submission template not found: {template}")
 

@@ -42,7 +42,7 @@ at step 16,327, with SHA-256
 
 The completed external evaluation artifact is:
 
-`C:\Users\alext\Documents\BCI\results\NB-019\20261027T084601164873Z`
+`C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-019\20261027T084601164873Z`
 
 Its `status.json` records the metrics, source checkpoint, source manifest, and
 the loader policy that excludes the reserved test loader.

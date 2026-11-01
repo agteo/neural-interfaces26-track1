@@ -67,7 +67,7 @@ took 11,297.80 seconds, excluding interruption downtime and final testing.
 The retained selected checkpoint is external to Git:
 
 ```text
-C:\Users\alext\Documents\BCI\results\NB-009\20261026T034346496003Z\runs\nb009-5499118e3d087d536726\best.ckpt
+C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-009\20261026T034346496003Z\runs\nb009-5499118e3d087d536726\best.ckpt
 SHA-256: 0a9440198f1c29bda414ac46e27fd6a3b59b4050904470a992a4d1860d6bb171
 ```
 

@@ -107,7 +107,7 @@ def main() -> None:
         resume_design = json.loads(design_path.read_text(encoding="utf-8"))
     elif args.output is None:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-        args.output = repo.parent / "results" / args.experiment_id / stamp
+        args.output = repo / "results" / args.experiment_id / stamp
     args.output = args.output.resolve()
     default_source = next((repo.parent / "results/neuralbench.main.Experiment.run,1").glob("*be64beec"))
     source_config = (args.source_config.resolve() if args.source_config else default_source / "config.yaml")

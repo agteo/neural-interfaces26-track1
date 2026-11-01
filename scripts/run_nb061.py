@@ -8,8 +8,8 @@ from pathlib import Path
 from run_nb017 import main
 
 
-NB026_MANIFEST = Path(r"C:\Users\alext\Documents\BCI\results\NB-026\20261027T105603524151Z\split-manifest.json")
-NB055_TEACHER = Path(r"C:\Users\alext\Documents\BCI\results\NB-055\20261029T065813057481Z\runs\nb-055-dc693237f89d17e12787\selected.ckpt")
+NB026_MANIFEST = Path(r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-026\20261027T105603524151Z\split-manifest.json")
+NB055_TEACHER = Path(r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-055\20261029T065813057481Z\runs\nb-055-dc693237f89d17e12787\selected.ckpt")
 
 if __name__ == "__main__":
     sys.argv = [

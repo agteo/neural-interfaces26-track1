@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-NB058_ROOT = Path(r"C:\Users\alext\Documents\BCI\results\NB-058\20261029T161730048937Z")
+NB058_ROOT = Path(r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-058\20261029T161730048937Z")
 TARGET_FRACTION = 0.02
 WEIGHTS = (100.0, 500.0, 1000.0, 2000.0)
 

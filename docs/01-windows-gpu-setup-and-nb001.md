@@ -172,13 +172,13 @@ python scripts\run_nb001.py --retry
 For the current managed run, console output is copied to:
 
 ```text
-C:\Users\alext\Documents\BCI\results\NB-001\training.log
+C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-001\training.log
 ```
 
 Watch it without affecting training:
 
 ```powershell
-Get-Content C:\Users\alext\Documents\BCI\results\NB-001\training.log -Wait
+Get-Content C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-001\training.log -Wait
 ```
 
 Pressing `Ctrl+C` in the log-watching terminal stops only the live tail.
@@ -186,11 +186,11 @@ Pressing `Ctrl+C` in the log-watching terminal stops only the live tail.
 Resolved configurations are stored under timestamped directories such as:
 
 ```text
-C:\Users\alext\Documents\BCI\results\NB-001\<UTC timestamp>\resolved-config.yaml
+C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-001\<UTC timestamp>\resolved-config.yaml
 ```
 
 NeuralBench stores the checkpoint and cached result under its UID directory in
-`C:\Users\alext\Documents\BCI\results`. After the run, record the exact
+`C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results`. After the run, record the exact
 checkpoint path and checksum, training duration, primary and secondary metrics,
 and final decision in `experiments/configs/NB-001.md` and
 `experiments/ledger.csv`.

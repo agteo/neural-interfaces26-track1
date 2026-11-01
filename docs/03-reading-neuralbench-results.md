@@ -272,14 +272,14 @@ than enough evidence to promote a modeling change.
 Human-readable launch configurations are under timestamped directories:
 
 ```text
-C:\Users\alext\Documents\BCI\results\NB-004\<timestamp>\resolved-config.yaml
+C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-004\<timestamp>\resolved-config.yaml
 ```
 
 NeuralBench's cached result and retained checkpoint live under a long UID
 directory below:
 
 ```text
-C:\Users\alext\Documents\BCI\results\neuralbench.main.Experiment.run,1\...
+C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\neuralbench.main.Experiment.run,1\...
 ```
 
 Typical files are:

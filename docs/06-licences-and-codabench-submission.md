@@ -78,7 +78,7 @@ NB-004 has already passed a local replay through the official Track 01
 objective. Its upload package is:
 
 ```text
-C:\Users\alext\Documents\BCI\results\NB-004\NB-004-seed33.zip
+C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-004\NB-004-seed33.zip
 ```
 
 Its SHA-256 checksum is:

@@ -17,7 +17,7 @@ from run_nb017 import main
 
 
 NB018_MANIFEST = Path(
-    r"C:\Users\alext\Documents\BCI\results\NB-018\20261027T080236657268Z\split-manifest.json"
+    r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-018\20261027T080236657268Z\split-manifest.json"
 )
 
 # Minimum input length: (3 + ((3 - 1) * 2**(2 - 1) + 1) - 1) * 4 * 4 = 112.
