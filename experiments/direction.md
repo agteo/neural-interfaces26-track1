@@ -367,19 +367,16 @@ Reject fixed teacher distillation for this submission branch: do not tune its
 coefficient or package it for upload. The strict Xu2025 evidence remains
 separate; a gain there did not transfer to this distinct public-data domain.
 
-The next strict-branch decision is checkpoint selection, not another objective
-or encoder change. NB-074 trains the normalized-and-masked no-teacher EEGNet
-on a fourth predeclared participant/image split and retains every epoch-aligned
-candidate while keeping the reserved test loader disabled. NB-075 will score
-that fixed candidate archive on the complete validation gallery, select one
-checkpoint by current batch inverse-normalized mean rank and one by validation
-subject-aggregated Top-5, then evaluate both once on the reserved test
-partition. A policy changes only if it wins this held-out comparison and then
-repeats on another independently predeclared split. Do not use the assessment
-score to tune cadence, tie-breaking, or an ensemble weight.
+NB-074/NB-075 completed the checkpoint-selection comparison on a fourth
+predeclared strict split. All 30 epoch-aligned candidates were retained. Batch
+rank selected epoch 26 / step 15,201 and reached 13.75% subject-aggregated
+Top-5 on the held-out test gallery, whereas full-gallery validation Top-5
+selected step 6,193 and reached 7.50%. Reject replacing batch-rank selection
+with the tested full-gallery rule; do not tune cadence or tie-breaking from
+this split.
 
-NB-074 completed its fixed candidate-generation run: all 30 epochs and
-epoch-aligned checkpoints were retained, and batch rank selected epoch 26 / step
-15,201 at 0.5664738. The run did not access its reserved test loader. NB-075 is
-now prepared to compare that fixed proxy-selected checkpoint with the
-full-gallery validation Top-5 selection under the predeclared protocol.
+The next strict-branch task is NB-076/NB-077: replicate the frozen
+normalized-and-masked EEGNet baseline, with its batch-rank selection policy,
+on a fifth participant/image validation cell. This measures reliability on
+unseen people and images without introducing a new model factor or accessing
+another reserved test partition.
