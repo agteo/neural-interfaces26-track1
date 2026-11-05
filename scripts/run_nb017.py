@@ -247,6 +247,7 @@ def build_manifest(
     source: Path,
     split_seed: int = DEFAULT_SPLIT_SEED,
     exclude_validation_manifests: tuple[Path, ...] = (),
+    final_training: bool = False,
 ) -> dict:
     """Construct a deterministic split, optionally excluding prior validation cells."""
     events = pd.read_parquet(source)
@@ -294,6 +295,12 @@ def build_manifest(
     )
     validation_set = set(validation_images)
     train_images = sorted(set(train_stimuli) - validation_set)
+    if final_training:
+        # Final-model mode: the first would-be test participant joins training.
+        # NeuralBench rejects an empty test partition, so the second stays as a
+        # reserved, never-loaded test cell.  Validation is unchanged.
+        train_subjects = sorted(train_subjects + test_subjects[:1])
+        test_subjects = test_subjects[1:]
 
     assignments = {
         "train": images.subject.isin(train_subjects) & images.filepath.isin(train_images),
@@ -310,6 +317,7 @@ def build_manifest(
     return {
         "schema_version": 1,
         "purpose": "joint participant-and-image-held-out EEGNet transfer baseline",
+        "final_training": final_training,
         "source_metadata": str(source.resolve()),
         "source_metadata_sha256": _sha256(source),
         "seed": split_seed,
@@ -393,6 +401,9 @@ def main() -> None:
                         help="Prior manifest whose validation participants and images are excluded")
     parser.add_argument("--must-differ-from-manifest", type=Path,
                         help="Existing manifest whose validation people and images must differ")
+    parser.add_argument("--final-all-participants", action="store_true",
+                        help="Final-model mode: train on 19 participants (one would-be test participant joins "
+                             "training); validation cell unchanged, one test participant stays reserved")
     parser.add_argument("--experiment-id", default="NB-017", help=argparse.SUPPRESS)
     parser.add_argument("--design-baseline", default="NB-017 joint-holdout baseline",
                         help=argparse.SUPPRESS)
@@ -467,6 +478,7 @@ def main() -> None:
         source,
         split_seed=args.split_seed,
         exclude_validation_manifests=exclusion_manifests,
+        final_training=args.final_all_participants,
     )
     manifest_reference = args.manifest_reference.resolve() if args.manifest_reference else None
     if manifest_reference is not None:

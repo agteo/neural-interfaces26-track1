@@ -1,0 +1,83 @@
+"""Package a normalized-and-masked EEGNet checkpoint for Codabench.
+
+Generic version of ``package_nb057_submission.py``: any experiment, any channel
+count.  The ZIP holds only root-level ``submission.py`` and ``weights.pt``.
+Provenance (checkpoint SHA-256, state epoch/step, channel count) is written
+beside the ZIP.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import zipfile
+from pathlib import Path
+
+import torch
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--label", required=True, help="e.g. NB-078-seed34")
+    parser.add_argument("--n-chans", type=int, required=True, help="expected input channels (32 for Xu2025/sealed)")
+    parser.add_argument("--output", type=Path, required=True, help="fresh package directory; the ZIP is written beside it")
+    parser.add_argument("--expected-sha256", help="refuse to package if the checkpoint hash differs")
+    args = parser.parse_args()
+
+    ckpt_path = args.checkpoint.resolve()
+    output = args.output.resolve()
+    if output.exists():
+        raise RuntimeError(f"Refusing to overwrite existing package directory: {output}")
+    upload_zip = output.parent / f"{args.label}.zip"
+    if upload_zip.exists():
+        raise RuntimeError(f"Refusing to overwrite existing upload ZIP: {upload_zip}")
+    checkpoint_sha = sha256(ckpt_path)
+    if args.expected_sha256 and checkpoint_sha.lower() != args.expected_sha256.lower():
+        raise RuntimeError(f"Checkpoint checksum mismatch: {checkpoint_sha}")
+
+    checkpoint = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+    state = checkpoint.get("state_dict", checkpoint)
+    spatial = state.get("model.conv_spatial.parametrizations.weight.original")
+    if spatial is None or tuple(spatial.shape) != (16, 1, args.n_chans, 1):
+        raise RuntimeError(
+            f"Expected a {args.n_chans}-channel EEGNet checkpoint; found "
+            f"{None if spatial is None else tuple(spatial.shape)}"
+        )
+
+    template = Path(__file__).resolve().parent / "submission_eegnet_norm_mask.py"
+    output.mkdir(parents=True)
+    submission, weights = output / "submission.py", output / "weights.pt"
+    shutil.copy2(template, submission)
+    shutil.copy2(ckpt_path, weights)
+    with zipfile.ZipFile(upload_zip, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.write(submission, submission.name)
+        archive.write(weights, weights.name)
+
+    provenance = {
+        "label": args.label,
+        "checkpoint": str(ckpt_path),
+        "checkpoint_sha256": checkpoint_sha,
+        "physical_checkpoint_state": {"epoch": checkpoint.get("epoch"), "global_step": checkpoint.get("global_step")},
+        "model": "EEGNet",
+        "input_contract": {"n_chans": args.n_chans, "n_times": 120, "n_outputs": 1536},
+        "inference_transform": {
+            "per_window_channel_normalization": {"unbiased": False, "std_floor": 1e-4},
+            "leading_zero_mask_samples": 24,
+        },
+        "package_files": {"submission.py": sha256(submission), "weights.pt": sha256(weights)},
+        "upload_zip": str(upload_zip),
+        "upload_zip_sha256": sha256(upload_zip),
+    }
+    (output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(provenance, indent=2))
+
+
+if __name__ == "__main__":
+    main()

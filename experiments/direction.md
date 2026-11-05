@@ -384,3 +384,13 @@ baseline cells, full-gallery Top-5 is 7.75%, 7.75%, 6.50%, 4.25%, and 5.00%
 (mean 6.25%). This confirms a real but variable strict-transfer signal; it is
 not enough progress to change or tune the frozen baseline. Future modeling
 ideas must be predeclared and judged against this multi-cell reference.
+
+NB-078 trained the frozen recipe with one extra participant (19 training
+participants, same fifth validation cell) and reached 4.50% subject-aggregated
+full-gallery Top-5 versus NB-077's paired 5.00%: no measurable effect from more
+Xu2025 participants. It was packaged as a 32-channel Codabench candidate
+(`NB-078-seed34.zip`). The next predeclared idea is NB-079 (draft): broader
+public-data pretraining with a channel-mapping and image-leakage audit first,
+judged over two strict cells with a +1.5 point mean threshold. The sealed phase
+(Nov 5-21) is open; uploads are on hold pending an organizer reply about a failed
+earlier upload.
