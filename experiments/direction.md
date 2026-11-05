@@ -393,6 +393,8 @@ Xu2025 participants. It was packaged as a 32-channel Codabench candidate
 public-data pretraining with a channel-mapping and image-leakage audit first,
 judged over two strict cells with a +1.5 point mean threshold. The sealed phase
 (Nov 5-21) is open. NB-078-seed34.zip passed the light contract replay and was
-submitted on 2026-11-06; the site's results and leaderboard pages were not
-loading, so its official score is not yet known. An earlier package's upload
+submitted on 2026-11-06 and scored 0.000112 on the sealed leaderboard (rank 40th,
+second last; units and gallery size not yet known). Open questions: sealed channel
+order, sealed gallery size, and whether normalization/mask help on sealed data;
+see NB-078.md. An earlier package's upload
 failed for an unexplained reason (organizers asked).
