@@ -111,14 +111,19 @@ def main() -> None:
     )
     if ensemble_checkpoint is not None and not ensemble_checkpoint.is_file():
         raise FileNotFoundError(f"Ensemble checkpoint does not exist: {ensemble_checkpoint}")
-    source_root = checkpoint.parents[2]
     # ``resolved-config.yaml`` is a human-readable dump and alphabetically
     # reorders Chain steps. Use the run-time config saved by NeuralBench, whose
     # ordered mapping preserves source -> filter -> split execution.
+    # A selected checkpoint lives directly under the run directory; NB-075
+    # candidates live in its ``candidates/`` child. Support both retained
+    # layouts while always using the run-time configuration.
     source_config = checkpoint.parent / "config.yaml"
+    if not source_config.is_file():
+        source_config = checkpoint.parent.parent / "config.yaml"
+    source_root = source_config.parent.parent.parent
     source_manifest = source_root / "split-manifest.json"
     if not source_config.is_file() or not source_manifest.is_file():
-        raise FileNotFoundError("NB-018 run-time configuration and split manifest must accompany checkpoint")
+        raise FileNotFoundError("Run-time configuration and split manifest must accompany checkpoint")
     state = read_checkpoint(checkpoint)
     ensemble_state = read_checkpoint(ensemble_checkpoint) if ensemble_checkpoint is not None else None
     loss_state_keys = [key for key in state["state_dict"] if key.startswith("loss.")]

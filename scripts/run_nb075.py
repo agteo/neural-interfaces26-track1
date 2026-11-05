@@ -51,6 +51,14 @@ def evaluate(checkpoint: Path, partition: str, output: Path) -> dict:
     return json.loads((output / "result.json").read_text(encoding="utf-8"))
 
 
+def preflight_candidate(checkpoint: Path) -> None:
+    subprocess.run([
+        sys.executable, str(RUN_NB019), "--checkpoint", str(checkpoint),
+        "--experiment-id", "NB-075", "--partition", "validation", "--check-only",
+        "--per-window-channel-normalize", "--pre-stimulus-mask-samples", "24",
+    ], check=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Fresh NB-075 artifact directory")
@@ -60,6 +68,7 @@ def main() -> None:
         raise FileNotFoundError("NB-075 requires the retained NB-074 root, candidates, and selection provenance")
     all_candidates, proxy = archive(), proxy_checkpoint()
     if args.check_only:
+        preflight_candidate(all_candidates[0])
         print(f"NB-075 archive preflight passed: {len(all_candidates)} candidates")
         print(f"Batch-rank checkpoint: step {step(proxy)}, sha256={sha256(proxy)}")
         print("Full-gallery policy: max validation subject-aggregated Top-5; earliest step breaks ties.")
