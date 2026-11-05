@@ -75,6 +75,8 @@ def main() -> None:
                         help="Artifact and internal experiment identifier")
     parser.add_argument("--output", type=Path, help="Fresh NB-019 artifact directory")
     parser.add_argument("--check-only", action="store_true", help="Validate sources; do not evaluate")
+    parser.add_argument("--partition", choices=("validation", "test"), default="validation",
+                        help="Held-out loader to evaluate; default never loads the reserved test partition")
     parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0,
                         help="Leading preprocessed samples zeroed for every evaluation forward pass")
     parser.add_argument("--per-window-channel-normalize", action="store_true",
@@ -223,7 +225,7 @@ def main() -> None:
                 "ensemble_checkpoint_step": ensemble_state["global_step"],
                 "policy": "L2-normalize each prediction, average, then L2-normalize; validation only",
             }, indent=2))
-        print(f"{args.experiment_id} preflight passed; no evaluation started.")
+        print(f"{args.experiment_id} {args.partition} preflight passed; no evaluation started.")
         return
 
     repo = Path(__file__).resolve().parents[1]
@@ -261,7 +263,7 @@ def main() -> None:
         yaml.safe_dump(experiment.model_dump(mode="json"), sort_keys=False), encoding="utf-8"
     )
     provenance = {
-        "mode": "validation-only full retrieval; no optimizer or training batches",
+        "mode": f"{args.partition}-only full retrieval; no optimizer or training batches",
         "source_checkpoint": str(checkpoint),
         "source_checkpoint_sha256": sha256(checkpoint),
         "source_checkpoint_epoch": state["epoch"],
@@ -271,7 +273,11 @@ def main() -> None:
         "source_manifest": str(source_manifest),
         "source_manifest_sha256": sha256(source_manifest),
         "manifest_audit": audit,
-        "loader_policy": "only loaders['val'] is passed to tester.test; loaders['test'] is never passed or evaluated",
+        "loader_policy": (
+            "only loaders['val'] is passed to tester.test; loaders['test'] is never passed or evaluated"
+            if args.partition == "validation" else
+            "only loaders['test'] is passed to tester.test after checkpoint selection; loaders['val'] is not evaluated"
+        ),
         "gallery": "200 distinct validation images; two held-out validation participants",
         "pre_stimulus_mask": {
             "samples": args.pre_stimulus_mask_samples,
@@ -311,7 +317,7 @@ def main() -> None:
 
     old_test = Experiment._test
 
-    def validation_full_retrieval(self, loaders, best_model_path):
+    def partition_full_retrieval(self, loaders, best_model_path):
         assert self._brain_module is not None
         if args.objective == "multi-positive-infonce":
             # NB-043 replaced stock ClipLoss with a parameter-free loss
@@ -384,7 +390,10 @@ def main() -> None:
                 ensemble_model_forward, self._brain_module
             )
         tester = self.setup_trainer(is_test=True)
-        raw = dict(tester.test(self._brain_module, dataloaders=loaders["val"], ckpt_path=str(checkpoint))[0])
+        loader = loaders["val"] if args.partition == "validation" else loaders["test"]
+        raw = dict(tester.test(self._brain_module, dataloaders=loader, ckpt_path=str(checkpoint))[0])
+        if args.partition == "test":
+            return raw
         # The framework calls this a test loop to attach its full-retrieval
         # callback; rename every returned metric so artifacts cannot be
         # mistaken for a reserved-test result.
@@ -393,13 +402,13 @@ def main() -> None:
             for key, value in raw.items()
         }
 
-    Experiment._test = validation_full_retrieval
+    Experiment._test = partition_full_retrieval
     try:
         result = experiment.run()
         (args.output / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
         (args.output / "status.json").write_text(json.dumps({"status": "completed", "result": result,
             "provenance": provenance}, indent=2), encoding="utf-8")
-        print(f"{args.experiment_id} completed: validation full retrieval only; reserved test loader was not evaluated.")
+        print(f"{args.experiment_id} completed: {args.partition} full retrieval only.")
     except BaseException as exc:
         (args.output / "status.json").write_text(json.dumps({"status": "failed", "error": repr(exc),
             "provenance": provenance}, indent=2), encoding="utf-8")

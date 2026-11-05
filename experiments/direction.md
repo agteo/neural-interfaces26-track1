@@ -360,11 +360,26 @@ NB-071 reached 7.50% versus NB-070's 6.50% (+1.00 point). Together with
 NB-062 (+1.00) and NB-066 (+0.50), the fixed recipe is positive on all three
 paired development comparisons.
 
-The next separately predeclared test is the 63-channel submission branch. NB-072
-first repeats the complete NB-057 normalized-and-masked high-exposure contract
-with fresh model/data seed 34 and no teacher, establishing the necessary
-matched public control. Only after it completes should a seed-34 student be
-trained with frozen NB-057 seed-33 supervision, unchanged KL weight 1,000 and
-temperature 0.07. Its public result and official package replay decide whether
-the strict-branch gain transfers to the actual submission contract. This is a
-new dataset/domain test; do not presume the strict result transfers.
+NB-072 completed the fresh seed-34 normalized-and-masked 63-channel control at
+15.70% public subject-aggregated Top-5. NB-073 then tested frozen NB-057
+seed-33 supervision with the fixed strict-branch KL recipe and reached 15.35%.
+Reject fixed teacher distillation for this submission branch: do not tune its
+coefficient or package it for upload. The strict Xu2025 evidence remains
+separate; a gain there did not transfer to this distinct public-data domain.
+
+The next strict-branch decision is checkpoint selection, not another objective
+or encoder change. NB-074 trains the normalized-and-masked no-teacher EEGNet
+on a fourth predeclared participant/image split and retains every epoch-aligned
+candidate while keeping the reserved test loader disabled. NB-075 will score
+that fixed candidate archive on the complete validation gallery, select one
+checkpoint by current batch inverse-normalized mean rank and one by validation
+subject-aggregated Top-5, then evaluate both once on the reserved test
+partition. A policy changes only if it wins this held-out comparison and then
+repeats on another independently predeclared split. Do not use the assessment
+score to tune cadence, tie-breaking, or an ensemble weight.
+
+NB-074 completed its fixed candidate-generation run: all 30 epochs and
+epoch-aligned checkpoints were retained, and batch rank selected epoch 26 / step
+15,201 at 0.5664738. The run did not access its reserved test loader. NB-075 is
+now prepared to compare that fixed proxy-selected checkpoint with the
+full-gallery validation Top-5 selection under the predeclared protocol.

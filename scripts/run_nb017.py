@@ -335,6 +335,8 @@ def build_manifest(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Fresh artifact directory")
+    parser.add_argument("--source-config", type=Path,
+                        help="Verified base NeuralBench config for an EEGNet strict run")
     parser.add_argument("--resume", type=Path,
                         help="Resume a retained full-state last.ckpt in its existing artifact directory")
     parser.add_argument("--check-only", action="store_true", help="Build and audit the split; do not train")
@@ -416,6 +418,10 @@ def main() -> None:
             raise FileNotFoundError(f"Teacher checkpoint not found: {args.distill_teacher_checkpoint}")
     if args.distill_teacher_checkpoint is not None and args.subject_adversary_strength:
         raise ValueError("Combine self-distillation and source-subject adversary only in a separately predeclared run")
+    if args.source_config is not None:
+        args.source_config = args.source_config.resolve()
+        if not args.source_config.is_file():
+            raise FileNotFoundError(f"Source config does not exist: {args.source_config}")
     if not 0.0 <= args.channel_dropout_p < 1.0:
         raise ValueError("--channel-dropout-p must be in [0, 1)")
     if args.expected_time_samples < 2:
@@ -656,8 +662,16 @@ def main() -> None:
     from neuralbench.main import Experiment
 
     if args.model_preset is None:
-        source_run = next((repo.parent / "results/neuralbench.main.Experiment.run,1").glob("*be64beec"))
-        config = yaml.safe_load((source_run / "config.yaml").read_text())
+        legacy_config = next(
+            (repo.parent / "results/neuralbench.main.Experiment.run,1").glob("*be64beec/config.yaml"),
+            None,
+        )
+        source_config = args.source_config or legacy_config
+        if source_config is None:
+            raise RuntimeError(
+                "No base EEGNet config was found. Pass --source-config <audited-config.yaml>."
+            )
+        config = yaml.safe_load(source_config.read_text())
         config["infra"]["folder"] = str(args.output / "runs")
         config["infra"]["mode"] = "retry"
         config["infra"]["cluster"] = None
