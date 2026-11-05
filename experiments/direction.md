@@ -375,8 +375,12 @@ selected step 6,193 and reached 7.50%. Reject replacing batch-rank selection
 with the tested full-gallery rule; do not tune cadence or tie-breaking from
 this split.
 
-The next strict-branch task is NB-076/NB-077: replicate the frozen
-normalized-and-masked EEGNet baseline, with its batch-rank selection policy,
-on a fifth participant/image validation cell. This measures reliability on
-unseen people and images without introducing a new model factor or accessing
-another reserved test partition.
+NB-076/NB-077 completed the fifth strict participant/image validation-cell
+replication without accessing its reserved test partition. The frozen
+normalized-and-masked EEGNet baseline selected epoch 27 / step 15,764 by batch
+rank and reached 5.00% subject-aggregated full-gallery Top-5 (2.5% random) on
+participants `/13` and `/20` with 200 unseen images. Across the five independent
+baseline cells, full-gallery Top-5 is 7.75%, 7.75%, 6.50%, 4.25%, and 5.00%
+(mean 6.25%). This confirms a real but variable strict-transfer signal; it is
+not enough progress to change or tune the frozen baseline. Future modeling
+ideas must be predeclared and judged against this multi-cell reference.
