@@ -42,6 +42,7 @@ participants are never loaded.
 | RV-001 frozen REVE + ridge (best of 10 variants) | 0.036% | 12 | — | 0.5078 | 8,174 |
 | Ensemble NB-076 + NB-080 (normalized mean) | 0.119% | 40 | 3.00% | 0.6449 | 5,013 |
 | Ensemble NB-076 + NB-078 + NB-080 | 0.114% | 38 | 3.05% | 0.6447 | 5,004 |
+| NB-081 ClipLoss, 90 epochs (3 passes) | 0.125% | 42 | 3.85% | 0.6731 | 4,414 |
 
 The EEGNet signal is real (about 3.5 to 4 times chance, median rank around
 5,100 of 16,740) but far too weak for Top-5 in a large gallery.
@@ -121,3 +122,10 @@ Leader on 2026-11-08: 0.001123 (about 10x chance, 3.5x ours; Top-1
 0.000277; 1,259 s inference versus our 356 s). To match it the development
 metric must reach roughly 0.30% subject-aggregated Top-5 (about 100 hits
 versus 42) on the 16,740-image gallery.
+
+## Training exposure helps the bulk of the ranking (NB-081, 2026-11-07)
+
+Three passes over the training windows instead of one raise inverse
+normalized rank from 0.641 to 0.673 and Top-1% from 2.97% to 3.85% with
+Top-5 hits unchanged at 42. The proxy flattens after about epoch 60. This is
+the new strict baseline budget; see `experiments/configs/NB-081.md`.

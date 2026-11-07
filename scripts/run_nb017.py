@@ -422,6 +422,8 @@ def main() -> None:
                         help="NPZ with 'gallery' (n, 1536) DINOv2 targets and 'gallery_paths'; required for --objective gallery-infonce")
     parser.add_argument("--gallery-temperature", type=float, default=0.07,
                         help="Fixed softmax temperature for --objective gallery-infonce")
+    parser.add_argument("--patience", type=int, default=10,
+                        help="Early-stopping patience in epochs on the batch-rank proxy (default 10)")
     parser.add_argument("--batch-size", type=int,
                         help="Override the training batch size (the 10 window-hour epoch cap still applies)")
     parser.add_argument("--contrastive-temperature", type=float, default=0.07,
@@ -772,7 +774,7 @@ def main() -> None:
             manifest_path=args.output / "split-manifest.json"
         )
         config["trainer_config"]["n_epochs"] = args.epochs
-        config["trainer_config"]["patience"] = 10
+        config["trainer_config"]["patience"] = args.patience
         config["trainer_config"]["enable_progress_bar"] = True
         config["trainer_config"]["log_every_n_steps"] = 20
         if args.limit_train_batches is not None:
@@ -814,7 +816,7 @@ def main() -> None:
             manifest_path=args.output / "split-manifest.json"
         )
         config["trainer_config.n_epochs"] = args.epochs
-        config["trainer_config.patience"] = 10
+        config["trainer_config.patience"] = args.patience
         config["trainer_config.enable_progress_bar"] = True
         config["trainer_config.log_every_n_steps"] = 20
         config["trainer_config.limit_train_batches"] = args.limit_train_batches
@@ -856,6 +858,7 @@ def main() -> None:
         ),
         "training": {
             "epochs": args.epochs,
+            "patience": args.patience,
             "max_neuro_hours_per_epoch": 10,
             "brain_model_name": args.model_preset or args.brain_model_name,
             "brain_model_kwargs": args.brain_model_kwargs if args.model_preset is None else "preset-defined",
