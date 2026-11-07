@@ -43,6 +43,7 @@ participants are never loaded.
 | Ensemble NB-076 + NB-080 (normalized mean) | 0.119% | 40 | 3.00% | 0.6449 | 5,013 |
 | Ensemble NB-076 + NB-078 + NB-080 | 0.114% | 38 | 3.05% | 0.6447 | 5,004 |
 | NB-081 ClipLoss, 90 epochs (3 passes) | 0.125% | 42 | 3.85% | 0.6731 | 4,414 |
+| **NB-082 wide EEGNet (617k params), 90 epochs** | **0.245%** | **82** | 5.27% | 0.7041 | 3,730 |
 
 The EEGNet signal is real (about 3.5 to 4 times chance, median rank around
 5,100 of 16,740) but far too weak for Top-5 in a large gallery.
@@ -129,3 +130,12 @@ Three passes over the training windows instead of one raise inverse
 normalized rank from 0.641 to 0.673 and Top-1% from 2.97% to 3.85% with
 Top-5 hits unchanged at 42. The proxy flattens after about epoch 60. This is
 the new strict baseline budget; see `experiments/configs/NB-081.md`.
+
+## Capacity doubles Top-5 (NB-082, 2026-11-08)
+
+A wider EEGNet (F1=32, D=4, F2=128; 617k parameters) on the three-pass
+budget reaches 82 hits versus 42, inverse normalized rank 0.704 and Top-1%
+5.27%. This is the first change to clear the promotion bar and is the new
+strict baseline and sealed-candidate recipe. Expected sealed score about
+0.0006 if the development-to-sealed ratio holds. See
+`experiments/configs/NB-082.md`.
