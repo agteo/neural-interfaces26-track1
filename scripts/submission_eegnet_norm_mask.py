@@ -16,6 +16,8 @@ Two optional, stateless extras are read from ``weights.pt`` when present:
   printed, so the submission never fails to load.
 * ``center_vector``: a fixed 1536-dimensional vector derived from
   training-image targets only, subtracted from the L2-normalized prediction.
+* ``model_kwargs``: braindecode EEGNet constructor overrides (for example
+  ``{"F1": 32, "D": 4, "F2": 128}``) so a wider network is rebuilt exactly.
 """
 
 import torch
@@ -36,9 +38,12 @@ def _canonical(name):
     return name.split("-", 1)[0].strip().upper()
 
 
-def _load_neuralbench_weights(module, path, device):
+def _read_checkpoint(path, device):
+    return torch.load(path, map_location=device, weights_only=True)
+
+
+def _load_neuralbench_weights(module, checkpoint, device):
     """Load the EEGNet weights; return (center_vector, training_ch_names)."""
-    checkpoint = torch.load(path, map_location=device, weights_only=True)
     center, ch_names = None, None
     if isinstance(checkpoint, dict):
         center = checkpoint.get("center_vector")
@@ -103,7 +108,7 @@ def channel_permutation(platform_names, training_names):
 
 
 class NormMaskEEGNetImage:
-    def __init__(self, n_chans, n_times, n_outputs, device):
+    def __init__(self, n_chans, n_times, n_outputs, device, model_kwargs=None):
         if n_times != EXPECTED_TIME_SAMPLES:
             raise ValueError(
                 f"Sealed-EEGNet requires {EXPECTED_TIME_SAMPLES} time samples, got {n_times}"
@@ -115,6 +120,7 @@ class NormMaskEEGNetImage:
             n_chans=n_chans,
             n_times=n_times,
             n_outputs=n_outputs,
+            **(model_kwargs or {}),
         ).to(device)
 
     @torch.inference_mode()
@@ -143,15 +149,21 @@ class Solver(CompetSolver):
     requirements = ["pip::braindecode"]
 
     def load_model(self, meta):
+        checkpoint = _read_checkpoint(meta["submission_dir"] / "weights.pt", meta["device"])
+        model_kwargs = checkpoint.get("model_kwargs") if isinstance(checkpoint, dict) else None
+        if model_kwargs:
+            model_kwargs = {str(key): int(value) for key, value in dict(model_kwargs).items()}
+            print(f"[Sealed-EEGNet] EEGNet kwargs: {model_kwargs}")
         model = NormMaskEEGNetImage(
             n_chans=meta["n_chans"],
             n_times=meta["n_times"],
             n_outputs=meta["n_outputs"],
             device=meta["device"],
+            model_kwargs=model_kwargs,
         )
         model.center, training_names = _load_neuralbench_weights(
             model.net,
-            meta["submission_dir"] / "weights.pt",
+            checkpoint,
             meta["device"],
         )
         platform_names = meta.get("ch_names")
