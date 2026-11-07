@@ -1,0 +1,88 @@
+# 36 — Large-gallery evaluation and what the sealed score means
+
+## Why the 200-image cells could not see the problem
+
+The sealed phase ranks every (participant, image) query against the whole
+hidden gallery. The organizer's published sealed baselines (THINGS-EEG2
+trained, scored on the private Alljoined cohort) are 0.000269 (EEGNet) and
+0.000328 (EEGITNet) as fractions; our NB-078 scored 0.000112, rank 40 of 41.
+The three values are jointly consistent only with about 134,000 queries, so
+the hidden gallery holds tens of thousands of images and chance Top-5 is of
+the order of 0.0001. Our submission sits at chance; the organizer baselines
+are two to three times chance. A 50% Top-5 is not attainable by anyone on
+this metric; the attainable goal is several times the organizer baselines.
+
+Our strict development cells rank against 200 images, where a model whose
+true image typically lands at the 37th percentile still scores 5 to 8%
+Top-5. Against 16,740 images the same model needs the true image in the top
+0.03% to score a hit. The 200-image cells therefore cannot rank candidate
+models for the sealed regime, and their ±1.5 point noise hides everything.
+
+## The new development metric
+
+`scripts/large_gallery_eval.py` evaluates a retained checkpoint on the two
+held-out validation participants of its own split manifest, but on every
+image they viewed (16,540 `stim_train` plus 200 `stim_test` images), and
+scores with the exact Codabench `objective.py` logic: candidates are the
+unique target embeddings, predictions are averaged over repeated presentations
+within (participant, image), then L2-normalized and ranked by cosine. It
+reports Top-5, Top-1, Top-1%, inverse normalized rank and median rank for
+33,480 subject-image queries and 165,940 windows, saves the predictions and
+the gallery so post-hoc variants can be scored offline, and takes about eight
+minutes on the RTX 4060 Ti. Training participants and the reserved test
+participants are never loaded.
+
+## Results so far (cell 5 participants `/13`, `/20`; 16,740 images; chance Top-5 0.0299%)
+
+| Model | Subject-agg Top-5 | Hits / 33,480 | Top-1% | Inverse normalized rank | Median rank |
+|---|---:|---:|---:|---:|---:|
+| NB-076 ClipLoss, 16 train participants | 0.1254% | 42 | 2.97% | 0.6409 | 5,107 |
+| NB-078 ClipLoss, 19 train participants (sealed package) | 0.1045% | 35 | 3.02% | 0.6380 | 5,161 |
+| NB-080 gallery-negative InfoNCE | 0.1135% | 38 | 2.79% | 0.6331 | 5,276 |
+| RV-001 frozen REVE + ridge (best of 10 variants) | 0.036% | 12 | — | 0.5078 | 8,174 |
+| Ensemble NB-076 + NB-080 (normalized mean) | 0.119% | 40 | 3.00% | 0.6449 | 5,013 |
+| Ensemble NB-076 + NB-078 + NB-080 | 0.114% | 38 | 3.05% | 0.6447 | 5,004 |
+
+The EEGNet signal is real (about 3.5 to 4 times chance, median rank around
+5,100 of 16,740) but far too weak for Top-5 in a large gallery.
+
+## Centering (step 3) is refuted
+
+The hypothesis was that predictions carry a large shared mean component that
+makes a few hub images win every query. Measured on NB-078: the mean cosine
+between predictions and the mean training-target direction is 0.008, ten
+images take only 12% of raw Top-5 slots, and every centering variant
+(subtract the mean, subtract half of it, project it out, center both sides)
+lowers Top-5 and inverse normalized rank. The submission wrapper gained an
+optional `center_vector` path (`scripts/package_sealed_submission.py
+--center-vector`), but it must not be used with these models.
+
+## Gallery-negative training (step 2) gives no gain
+
+NB-080 trained with a cross-entropy over all 16,340 training-image targets
+and matched NB-076 within counting noise on every large-gallery metric. See
+`experiments/configs/NB-080.md`.
+
+## Consequences
+
+- Judge every future candidate on this metric, never on a 200-image cell.
+- Promote only differences that exceed counting noise: the SD of the hit
+  count at this level is about six hits, so a real improvement needs roughly
+  60 or more hits against the 42 of NB-076, or a clear shift in inverse
+  normalized rank over two cells.
+- Frozen REVE plus ridge (step 4, `scripts/reve_ridge.py`, RV-001) is at
+  chance on unseen participants: inverse normalized rank 0.50 for every
+  pooling and ridge strength. The pretrained representation does not transfer
+  across Alljoined participants under this protocol.
+- Seed/recipe ensembles raise inverse normalized rank by about 0.004 and do
+  not change Top-5. The EEGNet signal, not its post-processing, is the limit.
+
+## Where this leaves the sealed submission
+
+The development model is about four times chance on a 16,740-image gallery,
+yet the sealed score was at chance. Two sealed-specific factors are untested
+and cheap: the electrode order of the hidden cohort (our wrapper ignores
+`meta["ch_names"]`) and the reference. Hardening the wrapper to permute
+channels by name and to apply a common average reference is the next
+zero-risk change before another upload; a constant MeanEmbedding upload
+would measure the sealed chance floor directly.

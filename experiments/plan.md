@@ -64,7 +64,8 @@ participant/image-held-out evaluation before promoting a transfer model.
 | 2 | NB-040 source-side participant-invariance technical smoke | completed: source-only adversary, stateless validation/inference, and full-state resume passed; its 3-epoch rank is not a quality result |
 | 3 | NB-076/NB-077 fifth strict-split baseline replication | completed: frozen batch-rank-selected baseline reached 5.00% Top-5 on a fifth 200-image held-participant cell, above 2.5% chance but reinforcing material between-cell variability; do not tune baseline from it |
 | 3b | NB-078 final-model (19 train participants) + packaging | completed: 4.50% vs paired 5.00%; no measurable effect; `NB-078-seed34.zip` is the 32-channel sealed candidate |
-| 4 | broader public-data pretraining followed by Alljoined fine-tuning (NB-079, draft) | channel-mapping and leakage audit pass first; then mean +1.5 points over two strict cells |
+| 3c | large-gallery metric (LG-076/078/080), NB-080 gallery InfoNCE, RV-001 frozen REVE ridge, centering, ensembles | completed 2026-11-07: metric adopted (`docs/36`); NB-080, centering, REVE and ensembles all rejected on it |
+| 4 | broader public-data pretraining followed by Alljoined fine-tuning (NB-079, draft) | channel-mapping and leakage audit pass first; judge on the large-gallery metric, not 200-image cells |
 | 5 | a new ATCNet recipe | only revisit with a materially different, predeclared architecture hypothesis; NB-036/037's explicit recipe is rejected at 5.50% Top-5 |
 | 6 | ensemble of retained models | only if component models make different errors and combined inference stays within the one-A100, 80-minute contest limit |
 

@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-NB074_ROOT = Path(r"C:\Users\alext\Documents\BCI\results\NB-074\20261105T035446648728Z")
+NB074_ROOT = Path(r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-074\20261105T035446648728Z")
 CANDIDATE_DIR = NB074_ROOT / "runs" / "nb-074-fd87fe7d430db943b420" / "candidates"
 PROXY_PROVENANCE = NB074_ROOT / "selected-checkpoint-provenance.json"
 RUN_NB019 = Path(__file__).with_name("run_nb019.py")

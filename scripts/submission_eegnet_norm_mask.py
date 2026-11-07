@@ -3,7 +3,12 @@
 This file is intentionally self-contained because Codabench receives it inside
 the submission ZIP.  It reproduces Sealed-EEGNet's inference contract exactly:
 per-window, per-channel temporal standardization (population standard
-deviation, floor 1e-4), followed by a leading 24-sample zero mask.
+deviation, floor 1e-4), followed by a leading 24-sample zero mask.  If the
+weights file carries a ``center_vector`` (a fixed 1536-dimensional vector
+derived from training-image targets only), the L2-normalized prediction has
+that vector subtracted before it is returned: a stateless output centering
+that removes the shared mean direction of the embedding space so cosine
+ranking against a large gallery is not dominated by hub images.
 """
 
 import torch
@@ -18,8 +23,15 @@ STD_FLOOR = 1e-4
 
 
 def _load_neuralbench_weights(module, path, device):
-    """Load only the EEGNet weights from a Lightning or plain checkpoint."""
+    """Load the EEGNet weights (and optional center vector) from a checkpoint."""
     checkpoint = torch.load(path, map_location=device, weights_only=True)
+    center = checkpoint.get("center_vector") if isinstance(checkpoint, dict) else None
+    if center is not None:
+        center = torch.as_tensor(center, dtype=torch.float32, device=device).reshape(-1)
+        if center.numel() != getattr(module, "n_outputs", center.numel()):
+            raise RuntimeError("center_vector does not match the model output width")
+        if not torch.isfinite(center).all():
+            raise RuntimeError("center_vector is not finite")
     state = checkpoint.get("state_dict", checkpoint)
     expected = module.state_dict()
     if any(key.startswith("model.") for key in state):
@@ -36,6 +48,7 @@ def _load_neuralbench_weights(module, path, device):
             f"Missing keys: {missing}"
         )
     module.load_state_dict(state, strict=True)
+    return center
 
 
 class NormMaskEEGNetImage:
@@ -45,6 +58,7 @@ class NormMaskEEGNetImage:
                 f"Sealed-EEGNet requires {EXPECTED_TIME_SAMPLES} time samples, got {n_times}"
             )
         self.device = device
+        self.center = None
         self.net = EEGNet(
             n_chans=n_chans,
             n_times=n_times,
@@ -64,7 +78,10 @@ class NormMaskEEGNetImage:
         X = (X - mean) / std
         X[..., :MASKED_SAMPLES] = 0
         self.net.eval()
-        return self.net(X)
+        out = self.net(X)
+        if self.center is not None:
+            out = torch.nn.functional.normalize(out, dim=-1) - self.center
+        return out
 
 
 class Solver(CompetSolver):
@@ -78,7 +95,7 @@ class Solver(CompetSolver):
             n_outputs=meta["n_outputs"],
             device=meta["device"],
         )
-        _load_neuralbench_weights(
+        model.center = _load_neuralbench_weights(
             model.net,
             meta["submission_dir"] / "weights.pt",
             meta["device"],

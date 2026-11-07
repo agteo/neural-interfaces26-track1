@@ -1,0 +1,447 @@
+"""Large-gallery retrieval evaluation for held-out Xu2025 participants.
+
+The sealed leaderboard ranks each (participant, image) query against a gallery
+of tens of thousands of images.  The strict 200-image validation cells cannot
+see that regime.  This tool evaluates a retained checkpoint on the held-out
+*validation participants* of its own split manifest, but over **every** image
+those participants viewed (16,740 unique images: 16,540 ``stim_train`` plus
+200 ``stim_test``), and scores with the exact Codabench ``objective.py`` logic:
+
+1. candidates = unique target embeddings of the evaluated windows;
+2. window-level Top-k on L2-normalized cosine similarity;
+3. subject-aggregated Top-k: average raw predictions over repeated
+   presentations within (participant, image), L2-normalize, rank.
+
+It also reports inverse normalized rank, median rank and Top-1%, and scores
+several stateless *centering* variants (subtract a fixed training-target mean
+before the output is returned) so step 3 can be judged without re-running the
+model.  Predictions and the per-image gallery are saved so other post-hoc
+variants (ensembles, other centering vectors) can be scored offline.
+
+The training participants and the reserved test participants are never
+loaded; only the manifest's validation participants are evaluated.
+
+Usage (collect + score):
+
+    python scripts/large_gallery_eval.py --checkpoint <selected.ckpt> \
+        --per-window-channel-normalize --pre-stimulus-mask-samples 24 \
+        --experiment-id LG-078
+
+Score an existing prediction file again (for example with another centering
+vector):
+
+    python scripts/large_gallery_eval.py --score-only <artifact-dir>
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from types import MethodType
+
+import numpy as np
+import pandas as pd
+import torch
+import torch.nn.functional as F
+
+import joint_holdout  # noqa: F401 - registers the manifest split transform
+from run_nb002 import _install_windows_resource_shim
+from run_nb017 import (
+    EXPECTED_TIME_SAMPLES,
+    MultiPositiveInfoNCELoss,
+    PerWindowChannelNormalize,
+    PreStimulusZeroMask,
+    SourceSubjectAdversary,
+)
+
+
+REPO = Path(__file__).resolve().parents[1]
+SOURCE_PARQUET = REPO.parent / "cache/name=Xu2025Alljoined-b7782d64/cache/data/__exca_no_input__-3a94afcb.parquet"
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# --------------------------------------------------------------------------- #
+# Manifest
+# --------------------------------------------------------------------------- #
+
+def build_eval_manifest(base_manifest: dict, source: Path, subjects: list[str] | None = None) -> dict:
+    """Validation participants x all images; train/test cells copied from the base manifest.
+
+    The train cell is kept identical so NeuralBench can still build its (never
+    iterated) train loader and the brain model from it.  The test cell is kept
+    only so the test partition is non-empty; it is never loaded here.
+    """
+    events = pd.read_parquet(source)
+    images = events.loc[
+        (events["type"] == "Image") & events["label"].isin(["stim_train", "stim_test"]),
+        ["subject", "filepath", "label"],
+    ].copy()
+    split = base_manifest["split"]
+    all_images = sorted(set(split["train_images"]) | set(split["validation_images"]) | set(split["test_images"]))
+    if len(all_images) != 16740:
+        raise RuntimeError(f"Expected 16,740 Xu2025 images, found {len(all_images)}")
+    eval_subjects = sorted(subjects or split["validation_subjects"])
+    if set(eval_subjects) & set(split["train_subjects"]):
+        raise RuntimeError("Refusing to evaluate on a training participant")
+    assignments = {
+        "train": images.subject.isin(split["train_subjects"]) & images.filepath.isin(split["train_images"]),
+        "val": images.subject.isin(eval_subjects) & images.filepath.isin(all_images),
+        "test": images.subject.isin(split["test_subjects"]) & images.filepath.isin(split["test_images"]),
+    }
+    return {
+        "schema_version": 1,
+        "purpose": "large-gallery evaluation: held-out validation participants x all Xu2025 images",
+        "source_metadata": str(source.resolve()),
+        "source_metadata_sha256": sha256(source),
+        "base_manifest_validation_subjects": split["validation_subjects"],
+        "split": {
+            "train_subjects": split["train_subjects"],
+            "validation_subjects": eval_subjects,
+            "test_subjects": split["test_subjects"],
+            "train_images": split["train_images"],
+            "validation_images": all_images,
+            "test_images": split["test_images"],
+        },
+        "audit": {
+            "expected_image_events": {name: int(mask.sum()) for name, mask in assignments.items()},
+            "subjects": {"train": len(split["train_subjects"]), "val": len(eval_subjects), "test": len(split["test_subjects"])},
+            "images": {"train": len(split["train_images"]), "val": len(all_images), "test": len(split["test_images"])},
+            "overlap": {"participants": 0, "images": "val gallery deliberately contains train and test images"},
+        },
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Prediction collection
+# --------------------------------------------------------------------------- #
+
+def collect(args: argparse.Namespace, output: Path) -> Path:
+    checkpoint = args.checkpoint.resolve()
+    source_config = checkpoint.parent / "config.yaml"
+    if not source_config.is_file():
+        source_config = checkpoint.parent.parent / "config.yaml"
+    source_root = source_config.parent.parent.parent
+    source_manifest = source_root / "split-manifest.json"
+    if not source_config.is_file() or not source_manifest.is_file():
+        raise FileNotFoundError("Run-time config.yaml and split-manifest.json must accompany the checkpoint")
+    import yaml
+
+    config = yaml.safe_load(source_config.read_text(encoding="utf-8"))
+    base_manifest = json.loads(source_manifest.read_text(encoding="utf-8"))
+    manifest = build_eval_manifest(base_manifest, SOURCE_PARQUET, args.subjects)
+    (output / "eval-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    (output / "source-split-manifest.json").write_text(json.dumps(base_manifest, indent=2) + "\n", encoding="utf-8")
+
+    state = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    loss_keys = [key for key in state["state_dict"] if key.startswith("loss.")]
+    adversary_keys = [key for key in state["state_dict"] if key.startswith("subject_adversary.")]
+
+    _install_windows_resource_shim()
+    from neuralbench.main import Experiment
+
+    config["infra"]["folder"] = str(output / "runs")
+    config["infra"]["mode"] = "retry"
+    config["infra"]["cluster"] = None
+    config["eval_only"] = True
+    config["delete_checkpoints_on_exit"] = False
+    config["wandb_config"] = None
+    config["csv_config"] = None
+    config["data"]["num_workers"] = 0
+    config["data"]["prefetch_factor"] = None
+    config["data"]["persistent_workers"] = False
+    config["data"]["study"]["steps"]["split"]["manifest_path"] = str(output / "eval-manifest.json")
+    if args.batch_size:
+        config["data"]["val_batch_size"] = args.batch_size
+    experiment = Experiment(**config)
+
+    print("Preparing loaders ...", flush=True)
+    loaders = experiment.data.prepare()
+    experiment.prepare_pl_module(loaders["train"], loaders["val"])
+    module = experiment._brain_module
+    assert module is not None
+    if args.objective == "multi-positive-infonce":
+        module.loss = MultiPositiveInfoNCELoss(temperature=args.contrastive_temperature)
+    if args.subject_adversary_hidden_width is not None:
+        module.subject_adversary = SourceSubjectAdversary(1536, args.subject_adversary_hidden_width, 16)
+    missing, unexpected = module.load_state_dict(state["state_dict"], strict=False)
+    missing = [key for key in missing if not key.startswith(("metrics.", "test_full"))]
+    if missing or unexpected:
+        raise RuntimeError(f"Checkpoint/model mismatch. missing={missing} unexpected={unexpected}")
+    if args.per_window_channel_normalize or args.pre_stimulus_mask_samples:
+        normalizer = PerWindowChannelNormalize() if args.per_window_channel_normalize else None
+        mask = PreStimulusZeroMask(args.pre_stimulus_mask_samples, args.expected_time_samples) if args.pre_stimulus_mask_samples else None
+        original_forward_inputs = module._forward_inputs
+
+        def transformed_forward_inputs(self, batch):
+            inputs = original_forward_inputs(batch)
+            neuro = inputs[self._input_name]
+            if normalizer is not None:
+                neuro = normalizer(neuro)
+            if mask is not None:
+                neuro = mask(neuro)
+            inputs[self._input_name] = neuro
+            return inputs
+
+        module._forward_inputs = MethodType(transformed_forward_inputs, module)
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    module.to(device).eval()
+    loader = loaders["val"]
+    n_windows = len(loader.dataset)
+    print(f"Evaluating {n_windows} windows from {manifest['split']['validation_subjects']} on {device}", flush=True)
+
+    preds = np.empty((n_windows, 1536), dtype=np.float16)
+    subjects: list[str] = []
+    filepaths: list[str] = []
+    gallery: dict[str, np.ndarray] = {}
+    cursor = 0
+    started = time.perf_counter()
+    with torch.inference_mode():
+        for index, batch in enumerate(loader):
+            if args.limit_batches and index >= args.limit_batches:
+                break
+            batch = batch.to(device)
+            pred = module.model_forward(batch)
+            if pred.ndim != 2 or pred.shape[1] != 1536:
+                raise RuntimeError(f"Unexpected prediction shape {tuple(pred.shape)}")
+            target = batch.data["target"]
+            if target.ndim == 3 and target.shape[1] == 1:
+                target = target.squeeze(1)
+            target = target.float().cpu().numpy()
+            size = pred.shape[0]
+            preds[cursor:cursor + size] = pred.float().cpu().numpy().astype(np.float16)
+            cursor += size
+            for row, segment in enumerate(batch.segments):
+                trigger = segment.trigger
+                filepath = str(trigger.filepath)
+                subjects.append(str(trigger.extra["subject"]))
+                filepaths.append(filepath)
+                if filepath not in gallery:
+                    gallery[filepath] = target[row]
+                elif index < 5 and not np.allclose(gallery[filepath], target[row], atol=1e-5):
+                    raise RuntimeError(f"Inconsistent target embedding for {filepath}")
+            if index % 200 == 0:
+                rate = cursor / max(time.perf_counter() - started, 1e-9)
+                print(f"  batch {index}: {cursor}/{n_windows} windows ({rate:.0f}/s), {len(gallery)} images", flush=True)
+    preds = preds[:cursor]
+    gallery_paths = sorted(gallery)
+    gallery_matrix = np.stack([gallery[path] for path in gallery_paths]).astype(np.float32)
+    path_to_index = {path: index for index, path in enumerate(gallery_paths)}
+    image_index = np.asarray([path_to_index[path] for path in filepaths], dtype=np.int64)
+    subject_codes, subject_index = np.unique(np.asarray(subjects), return_inverse=True)
+    prediction_file = output / "predictions.npz"
+    np.savez(
+        prediction_file,
+        pred=preds,
+        image_index=image_index,
+        subject_index=subject_index.astype(np.int64),
+        subjects=subject_codes,
+        gallery=gallery_matrix,
+        gallery_paths=np.asarray(gallery_paths),
+        train_images=np.asarray(sorted(base_manifest["split"]["train_images"])),
+    )
+    print(f"Saved {cursor} predictions and a {len(gallery_paths)}-image gallery to {prediction_file}", flush=True)
+    (output / "collection.json").write_text(json.dumps({
+        "checkpoint": str(checkpoint),
+        "checkpoint_sha256": sha256(checkpoint),
+        "checkpoint_epoch": state.get("epoch"),
+        "checkpoint_step": state.get("global_step"),
+        "source_runtime_config": str(source_config),
+        "source_manifest": str(source_manifest),
+        "source_manifest_sha256": sha256(source_manifest),
+        "loss_state_keys": loss_keys,
+        "adversary_keys": len(adversary_keys),
+        "per_window_channel_normalize": args.per_window_channel_normalize,
+        "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
+        "evaluated_subjects": manifest["split"]["validation_subjects"],
+        "n_windows": int(cursor),
+        "n_gallery_images": len(gallery_paths),
+        "seconds": time.perf_counter() - started,
+    }, indent=2) + "\n", encoding="utf-8")
+    return prediction_file
+
+
+# --------------------------------------------------------------------------- #
+# Scoring (mirrors competition-kit/tracks/image_decoding/objective.py)
+# --------------------------------------------------------------------------- #
+
+def _ranks(queries: torch.Tensor, gallery: torch.Tensor, true_index: torch.Tensor, chunk: int = 2048) -> np.ndarray:
+    """0-based rank of the true gallery item for each L2-normalized query (ties count against us)."""
+    out = np.empty(len(queries), dtype=np.int64)
+    gallery_t = gallery.T.contiguous()
+    for start in range(0, len(queries), chunk):
+        q = queries[start:start + chunk]
+        scores = q @ gallery_t
+        true = scores.gather(1, true_index[start:start + chunk, None])
+        if not torch.isfinite(true).all():
+            raise RuntimeError("Non-finite query/gallery similarity")
+        out[start:start + chunk] = (scores >= true).sum(dim=1).cpu().numpy() - 1
+    return out
+
+
+def _metrics(ranks: np.ndarray, n_candidates: int) -> dict:
+    ranks = ranks.astype(np.float64)
+    inv_norm = 1.0 - ranks / max(n_candidates - 1, 1)
+    return {
+        "n_queries": int(len(ranks)),
+        "n_candidates": int(n_candidates),
+        "top1_acc": float((ranks < 1).mean()),
+        "top5_acc": float((ranks < 5).mean()),
+        "top5_hits": int((ranks < 5).sum()),
+        "top1pct_acc": float((ranks < max(1, round(0.01 * n_candidates))).mean()),
+        "inv_norm_rank_mean": float(inv_norm.mean()),
+        "inv_norm_rank_median": float(np.median(inv_norm)),
+        "median_rank": float(np.median(ranks) + 1),
+        "chance_top5": 5.0 / n_candidates,
+    }
+
+
+def score(prediction_file: Path, output: Path, device: str | None = None) -> dict:
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+    data = np.load(prediction_file, allow_pickle=False)
+    pred = torch.from_numpy(data["pred"].astype(np.float32)).to(device)
+    image_index = torch.from_numpy(data["image_index"]).to(device)
+    subject_index = torch.from_numpy(data["subject_index"]).to(device)
+    gallery = torch.from_numpy(data["gallery"]).to(device)
+    gallery_paths = data["gallery_paths"]
+    train_images = set(data["train_images"].tolist())
+    gallery_norm = F.normalize(gallery, dim=-1)
+    # Centering vector: mean of the L2-normalized *training-image* targets only,
+    # so a submission could ship it legally (no held-out gallery statistics).
+    train_mask = torch.tensor([path in train_images for path in gallery_paths], device=device)
+    if train_mask.sum() < 100:
+        print("WARNING: fewer than 100 training images in the gallery; centering uses the whole gallery mean")
+        train_mask = torch.ones_like(train_mask)
+    mu = gallery_norm[train_mask].mean(dim=0)
+    mu_unit = F.normalize(mu, dim=0)
+
+    # Subject-aggregated queries: mean of raw predictions per (subject, image).
+    key = subject_index * len(gallery_paths) + image_index
+    unique_keys, inverse = torch.unique(key, return_inverse=True)
+    sums = torch.zeros(len(unique_keys), pred.shape[1], device=device).index_add_(0, inverse, pred)
+    counts = torch.zeros(len(unique_keys), device=device).index_add_(0, inverse, torch.ones(len(pred), device=device))
+    agg_pred = sums / counts[:, None]
+    agg_image = unique_keys % len(gallery_paths)
+
+    def variants(p: torch.Tensor) -> dict[str, torch.Tensor]:
+        pn = F.normalize(p, dim=-1)
+        return {
+            "raw": pn,
+            "center_mu": F.normalize(pn - mu, dim=-1),
+            "center_half_mu": F.normalize(pn - 0.5 * mu, dim=-1),
+            "project_out_mu": F.normalize(pn - (pn @ mu_unit)[:, None] * mu_unit, dim=-1),
+        }
+
+    results: dict = {
+        "n_windows": int(len(pred)),
+        "n_subject_image_queries": int(len(unique_keys)),
+        "n_candidates": int(len(gallery_paths)),
+        "mu_norm": float(mu.norm()),
+        "mean_pred_cosine_with_mu": float((F.normalize(pred, dim=-1) @ mu_unit).mean()),
+        "repeats_per_query_mean": float(counts.mean()),
+        "variants": {},
+    }
+    for level, (p, idx) in {"window": (pred, image_index), "subject_agg": (agg_pred, agg_image)}.items():
+        for name, q in variants(p).items():
+            ranks = _ranks(q, gallery_norm, idx)
+            results["variants"].setdefault(name, {})[level] = _metrics(ranks, len(gallery_paths))
+    # Diagnostic only (not submittable): centering both sides shows the ceiling
+    # of hub removal when the gallery itself is centered.
+    gallery_centered = F.normalize(gallery_norm - mu, dim=-1)
+    for level, (p, idx) in {"window": (pred, image_index), "subject_agg": (agg_pred, agg_image)}.items():
+        q = F.normalize(F.normalize(p, dim=-1) - mu, dim=-1)
+        ranks = _ranks(q, gallery_centered, idx)
+        results["variants"].setdefault("diagnostic_center_both_sides", {})[level] = _metrics(ranks, len(gallery_paths))
+    # Gallery hubness: how often each image appears in the raw top-5 of subject-agg queries.
+    q = F.normalize(agg_pred, dim=-1)
+    hub_counts = torch.zeros(len(gallery_paths), device=device)
+    for start in range(0, len(q), 2048):
+        top = (q[start:start + 2048] @ gallery_norm.T).topk(5, dim=1).indices.reshape(-1)
+        hub_counts.index_add_(0, top, torch.ones(len(top), device=device))
+    hub_sorted = hub_counts.sort(descending=True).values
+    results["hubness_raw_subject_agg"] = {
+        "share_of_top5_slots_taken_by_10_most_frequent_images": float(hub_sorted[:10].sum() / hub_counts.sum()),
+        "share_of_top5_slots_taken_by_100_most_frequent_images": float(hub_sorted[:100].sum() / hub_counts.sum()),
+        "images_never_retrieved": int((hub_counts == 0).sum()),
+    }
+    (output / "scores.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    return results
+
+
+def print_summary(results: dict) -> None:
+    print(f"\nqueries: {results['n_subject_image_queries']} subject-image, {results['n_windows']} windows; "
+          f"gallery: {results['n_candidates']} (chance Top-5 = {5 / results['n_candidates']:.5f})")
+    print(f"|mu| = {results['mu_norm']:.3f}; mean cos(pred, mu) = {results['mean_pred_cosine_with_mu']:.3f}")
+    print(f"hubness: 10 images take {100 * results['hubness_raw_subject_agg']['share_of_top5_slots_taken_by_10_most_frequent_images']:.1f}% "
+          f"of raw Top-5 slots; {results['hubness_raw_subject_agg']['images_never_retrieved']} images never retrieved")
+    header = f"{'variant':30s} {'level':12s} {'Top-5':>8s} {'hits':>6s} {'Top-1':>8s} {'Top-1%':>8s} {'invNR':>7s} {'medRank':>8s}"
+    print(header)
+    for name, levels in results["variants"].items():
+        for level, m in levels.items():
+            print(f"{name:30s} {level:12s} {100 * m['top5_acc']:8.3f} {m['top5_hits']:6d} {100 * m['top1_acc']:8.3f} "
+                  f"{100 * m['top1pct_acc']:8.2f} {m['inv_norm_rank_mean']:7.4f} {m['median_rank']:8.0f}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--checkpoint", type=Path, help="Retained strict-run checkpoint (selected.ckpt or a candidate)")
+    parser.add_argument("--score-only", type=Path, help="Existing artifact directory with predictions.npz; re-score only")
+    parser.add_argument("--experiment-id", default="LG", help="Artifact identifier under results/")
+    parser.add_argument("--output", type=Path, help="Fresh artifact directory")
+    parser.add_argument("--subjects", nargs="*", help="Override evaluated participants (must not be training participants)")
+    parser.add_argument("--pre-stimulus-mask-samples", type=int, default=0)
+    parser.add_argument("--per-window-channel-normalize", action="store_true")
+    parser.add_argument("--expected-time-samples", type=int, default=EXPECTED_TIME_SAMPLES)
+    parser.add_argument("--subject-adversary-hidden-width", type=int)
+    parser.add_argument("--objective", choices=("clip-single-positive", "multi-positive-infonce", "gallery-infonce"),
+                        default="clip-single-positive")
+    parser.add_argument("--contrastive-temperature", type=float, default=0.07)
+    parser.add_argument("--batch-size", type=int, default=256, help="Evaluation batch size")
+    parser.add_argument("--limit-batches", type=int, default=0, help="Smoke test: stop after this many batches")
+    args = parser.parse_args()
+    if args.score_only is not None:
+        output = args.score_only.resolve()
+        results = score(output / "predictions.npz", output)
+        print_summary(results)
+        return
+    if args.checkpoint is None:
+        raise SystemExit("--checkpoint or --score-only is required")
+    if args.output is None:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        args.output = REPO / "results" / args.experiment_id / stamp
+    output = args.output.resolve()
+    if output.exists():
+        raise RuntimeError(f"Refusing to overwrite existing output: {output}")
+    output.mkdir(parents=True)
+    log = (output / "evaluation.log").open("a", encoding="utf-8", buffering=1)
+
+    class Tee:
+        def __init__(self, console):
+            self.console = console
+
+        def write(self, text):
+            self.console.write(text)
+            log.write(text)
+            return len(text)
+
+        def flush(self):
+            self.console.flush()
+            log.flush()
+
+    sys.stdout, sys.stderr = Tee(sys.stdout), Tee(sys.stderr)
+    print(f"{args.experiment_id} artifacts: {output}", flush=True)
+    prediction_file = collect(args, output)
+    results = score(prediction_file, output)
+    print_summary(results)
+
+
+if __name__ == "__main__":
+    main()

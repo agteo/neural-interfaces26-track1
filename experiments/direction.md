@@ -398,3 +398,21 @@ second last; units and gallery size not yet known). Open questions: sealed chann
 order, sealed gallery size, and whether normalization/mask help on sealed data;
 see NB-078.md. An earlier package's upload
 failed for an unexplained reason (organizers asked).
+
+## Position after the large-gallery audit (2026-11-07)
+
+The sealed score of 0.000112 is at chance for a gallery of tens of thousands
+of images; the organizer's own sealed baselines are 0.000269 and 0.000328.
+A 50% Top-5 is not attainable on this metric; the goal is several times the
+organizer baselines. A large-gallery development metric now exists
+(`scripts/large_gallery_eval.py`, `docs/36-large-gallery-evaluation.md`):
+NB-076 reaches 0.125% subject-aggregated Top-5 on 16,740 images (about four
+times chance, inverse normalized rank 0.64). Four predeclared levers were
+measured against it on cell 5 and none helped: gallery-negative InfoNCE
+(NB-080, equal within noise), output centering (hurts; predictions carry no
+mean component), frozen REVE plus ridge (RV-001, at chance), and
+seed/recipe ensembles (+0.004 inverse normalized rank, no Top-5 change).
+Judge every future candidate on the large-gallery metric. The next cheap,
+zero-risk step is sealed-specific hardening of the submission wrapper
+(channel-name permutation, common average reference) and a constant-model
+upload to measure the sealed chance floor.

@@ -211,6 +211,37 @@ class MultiPositiveInfoNCELoss(nn.Module):
         ) / 2
 
 
+class GalleryInfoNCELoss(nn.Module):
+    """InfoNCE whose negatives are *every* training image, not the batch.
+
+    The stock ClipLoss classifies each EEG window among the 64 targets of its
+    batch, so the model is never asked to rank an image against thousands of
+    alternatives and is free to leave the shared mean component of the DINOv2
+    space uncontrolled.  This objective scores each L2-normalized prediction
+    against the fixed, L2-normalized embeddings of all training images and
+    applies a cross-entropy over that whole gallery.  Repeated presentations of
+    one image share a class, so duplicates in a batch are never negatives.
+
+    The gallery is a non-persistent buffer: it is not written to checkpoints
+    and the module has no parameters, so checkpoints keep the stock layout.
+    """
+
+    def __init__(self, gallery: torch.Tensor, temperature: float):
+        super().__init__()
+        if gallery.ndim != 2:
+            raise ValueError("Gallery must be (n_images, embedding)")
+        if temperature <= 0:
+            raise ValueError("Temperature must be positive")
+        self.register_buffer("gallery", F.normalize(gallery.float(), dim=-1), persistent=False)
+        self.temperature = temperature
+
+    def forward(self, estimate: torch.Tensor, image_index: torch.Tensor) -> torch.Tensor:
+        if estimate.ndim != 2 or estimate.shape[1] != self.gallery.shape[1]:
+            raise ValueError(f"Estimate shape {tuple(estimate.shape)} does not match gallery {tuple(self.gallery.shape)}")
+        logits = F.normalize(estimate, dim=-1) @ self.gallery.transpose(0, 1) / self.temperature
+        return F.cross_entropy(logits, image_index)
+
+
 class TeeStream:
     def __init__(self, console, log):
         self.console, self.log = console, log
@@ -384,9 +415,15 @@ def main() -> None:
                         help="Gradient-reversal strength for source-participant invariance; zero disables it")
     parser.add_argument("--subject-adversary-hidden-width", type=int, default=128,
                         help="Hidden width of the source-participant adversary")
-    parser.add_argument("--objective", choices=("clip-single-positive", "multi-positive-infonce"),
+    parser.add_argument("--objective", choices=("clip-single-positive", "multi-positive-infonce", "gallery-infonce"),
                         default="clip-single-positive",
-                        help="Training objective; the multi-positive setting groups duplicate fixed image targets")
+                        help="Training objective; multi-positive groups duplicate targets; gallery-infonce uses every training image as a negative")
+    parser.add_argument("--gallery-targets", type=Path,
+                        help="NPZ with 'gallery' (n, 1536) DINOv2 targets and 'gallery_paths'; required for --objective gallery-infonce")
+    parser.add_argument("--gallery-temperature", type=float, default=0.07,
+                        help="Fixed softmax temperature for --objective gallery-infonce")
+    parser.add_argument("--batch-size", type=int,
+                        help="Override the training batch size (the 10 window-hour epoch cap still applies)")
     parser.add_argument("--contrastive-temperature", type=float, default=0.07,
                         help="Fixed temperature for --objective multi-positive-infonce")
     parser.add_argument("--distill-teacher-checkpoint", type=Path,
@@ -447,6 +484,20 @@ def main() -> None:
         raise ValueError("--subject-adversary-hidden-width must be positive when enabled")
     if args.contrastive_temperature <= 0:
         raise ValueError("--contrastive-temperature must be positive")
+    if args.gallery_temperature <= 0:
+        raise ValueError("--gallery-temperature must be positive")
+    if args.batch_size is not None and args.batch_size < 1:
+        raise ValueError("--batch-size must be positive")
+    gallery_data = None
+    if args.objective == "gallery-infonce":
+        if args.gallery_targets is None:
+            raise ValueError("--objective gallery-infonce requires --gallery-targets")
+        args.gallery_targets = args.gallery_targets.resolve()
+        if not args.gallery_targets.is_file():
+            raise FileNotFoundError(f"Gallery targets not found: {args.gallery_targets}")
+        gallery_data = np.load(args.gallery_targets, allow_pickle=False)
+        if gallery_data["gallery"].shape[1] != 1536 or len(gallery_data["gallery_paths"]) != len(gallery_data["gallery"]):
+            raise ValueError("Gallery NPZ must hold (n, 1536) targets aligned with gallery_paths")
     resume_root = None
     resume_state = None
     if args.resume is not None:
@@ -485,7 +536,7 @@ def main() -> None:
         if not manifest_reference.is_file():
             raise FileNotFoundError(f"Manifest reference does not exist: {manifest_reference}")
         expected_manifest = json.loads(manifest_reference.read_text(encoding="utf-8"))
-        if manifest != expected_manifest:
+        if manifest["split"] != expected_manifest["split"]:
             raise RuntimeError("Generated split does not exactly match --manifest-reference")
     different_manifest = (
         args.must_differ_from_manifest.resolve() if args.must_differ_from_manifest else None
@@ -530,6 +581,16 @@ def main() -> None:
         )
         if not torch.isfinite(objective_loss):
             raise RuntimeError("Multi-positive InfoNCE preflight produced a non-finite loss")
+    gallery_rows = None
+    if gallery_data is not None:
+        path_to_row = {path: row for row, path in enumerate(gallery_data["gallery_paths"].tolist())}
+        missing_paths = [path for path in manifest["split"]["train_images"] if path not in path_to_row]
+        if missing_paths:
+            raise RuntimeError(f"{len(missing_paths)} training images are missing from the gallery NPZ, e.g. {missing_paths[:3]}")
+        gallery_rows = np.asarray([path_to_row[path] for path in manifest["split"]["train_images"]])
+        probe_loss = GalleryInfoNCELoss(torch.eye(3), args.gallery_temperature)(torch.eye(3), torch.arange(3))
+        if not torch.isfinite(probe_loss):
+            raise RuntimeError("Gallery InfoNCE preflight produced a non-finite loss")
     if args.check_only:
         preset_contract = None
         if args.model_preset is not None:
@@ -645,6 +706,15 @@ def main() -> None:
                 "positive_policy": "all retained fixed targets equal within atol=1e-6 are positives",
                 "directions": "symmetric EEG-to-image and image-to-EEG",
             }, indent=2))
+        if args.objective == "gallery-infonce":
+            print(json.dumps({
+                "objective": args.objective,
+                "temperature": args.gallery_temperature,
+                "gallery_targets": str(args.gallery_targets),
+                "gallery_targets_sha256": _sha256(args.gallery_targets),
+                "n_gallery_classes": int(len(gallery_rows)),
+                "batch_size": args.batch_size,
+            }, indent=2))
         if resume_state is not None:
             print(
                 f"Resume checkpoint valid: epoch {resume_state['epoch']}, "
@@ -693,6 +763,8 @@ def main() -> None:
             "kwargs": args.brain_model_kwargs,
         }
         config["data"]["seed"] = args.data_seed
+        if args.batch_size is not None:
+            config["data"]["batch_size"] = args.batch_size
         config["data"]["num_workers"] = 0
         config["data"]["prefetch_factor"] = None
         config["data"]["persistent_workers"] = False
@@ -812,8 +884,16 @@ def main() -> None:
                 "hidden_width": args.subject_adversary_hidden_width,
                 "label_policy": "source participant labels used in training loss only; validation and inference receive only EEG",
             },
+            "batch_size_override": args.batch_size,
             "objective": {
                 "name": args.objective,
+                "gallery": None if gallery_data is None else {
+                    "targets": str(args.gallery_targets),
+                    "targets_sha256": _sha256(args.gallery_targets),
+                    "n_classes": int(len(gallery_rows)),
+                    "temperature": args.gallery_temperature,
+                    "policy": "cross-entropy over all L2-normalized training-image targets; fixed temperature; no parameters; buffer not checkpointed",
+                },
                 "temperature": args.contrastive_temperature if args.objective == "multi-positive-infonce" else None,
                 "normalization": "L2-normalize predictions and targets" if args.objective == "multi-positive-infonce" else "resolved NeuralBench ClipLoss policy",
                 "positive_policy": (
@@ -931,6 +1011,42 @@ def main() -> None:
                 normalization="L2 normalize predictions and fixed targets",
                 positive_policy="equal fixed target vectors within absolute tolerance 1e-6; image identity only",
                 baseline_difference="stock ClipLoss has one diagonal positive and treats duplicate targets as negatives",
+            )
+        if args.objective == "gallery-infonce":
+            gallery_tensor = torch.from_numpy(gallery_data["gallery"][gallery_rows])
+            gallery_loss = GalleryInfoNCELoss(gallery_tensor, args.gallery_temperature)
+            class_of = {path: row for row, path in enumerate(manifest["split"]["train_images"])}
+            original_run_step = self._brain_module._run_step
+            verified = {"done": False}
+
+            def gallery_training_step(module, batch, batch_idx):
+                _, prediction, targets = original_run_step(batch, step_name="train", batch_idx=batch_idx)
+                if gallery_loss.gallery.device != prediction.device:
+                    gallery_loss.to(prediction.device)
+                classes = torch.tensor(
+                    [class_of[str(segment.trigger.filepath)] for segment in batch.segments],
+                    device=prediction.device, dtype=torch.long,
+                )
+                if not verified["done"]:
+                    # The gallery row of each window must be its own target.
+                    expected = F.normalize(targets.float(), dim=-1)
+                    if not torch.allclose(gallery_loss.gallery[classes], expected, atol=1e-3):
+                        raise RuntimeError("Gallery rows do not match the batch targets; check gallery provenance")
+                    verified["done"] = True
+                loss = gallery_loss(prediction, classes)
+                module.log("train/gallery_loss", loss, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=True, batch_size=classes.numel())
+                return loss
+
+            self._brain_module.training_step = MethodType(gallery_training_step, self._brain_module)
+            event(
+                "objective_override",
+                objective="gallery_infonce",
+                temperature=args.gallery_temperature,
+                n_classes=int(len(gallery_rows)),
+                gallery_targets=str(args.gallery_targets),
+                gallery_targets_sha256=_sha256(args.gallery_targets),
+                policy="cross-entropy over all training-image targets for every window; stock ClipLoss value is computed for logging only",
             )
         if args.pre_stimulus_mask_samples or args.per_window_channel_normalize:
             # ``BrainModule.augmentation`` runs only in training mode. Patch
