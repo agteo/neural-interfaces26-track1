@@ -116,3 +116,8 @@ metric's ratio to chance (3.5x) transferred to the sealed cohort (about 3x).
 From here the leaderboard can only move through genuinely stronger
 large-gallery retrieval; every point of inverse normalized rank on the
 16,740-image metric is now expected to show up on Codabench.
+
+Leader on 2026-11-08: 0.001123 (about 10x chance, 3.5x ours; Top-1
+0.000277; 1,259 s inference versus our 356 s). To match it the development
+metric must reach roughly 0.30% subject-aggregated Top-5 (about 100 hits
+versus 42) on the 16,740-image gallery.
