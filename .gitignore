@@ -39,3 +39,7 @@ submissions/*.zip
 .env
 .env.*
 !.env.example
+
+# Upload packages: keep provenance and wrapper source, not archives or weights
+submission/*.zip
+submission/*/weights.npz

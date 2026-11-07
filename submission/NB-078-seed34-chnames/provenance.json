@@ -1,0 +1,64 @@
+{
+  "label": "NB-078-seed34-chnames",
+  "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-078\\20261105T153129903280Z\\runs\\nb-078-6a40cd431d80ce967f16\\selected.ckpt",
+  "checkpoint_sha256": "dc4c19ae147a9c10629587eeb9b6b0dc7f5ee61b6124439413ac02c59f7f1a74",
+  "physical_checkpoint_state": {
+    "epoch": 26,
+    "global_step": 15201
+  },
+  "model": "EEGNet",
+  "input_contract": {
+    "n_chans": 32,
+    "n_times": 120,
+    "n_outputs": 1536
+  },
+  "inference_transform": {
+    "per_window_channel_normalization": {
+      "unbiased": false,
+      "std_floor": 0.0001
+    },
+    "leading_zero_mask_samples": 24,
+    "output_centering": null,
+    "training_ch_names": [
+      "Cz",
+      "FCz",
+      "AFz",
+      "Fp1",
+      "F5",
+      "F1",
+      "CP5",
+      "CP3",
+      "CP1",
+      "P1",
+      "P3",
+      "P5",
+      "P7",
+      "PO7",
+      "PO3",
+      "O1",
+      "Pz",
+      "POz",
+      "Oz",
+      "O2",
+      "PO4",
+      "PO8",
+      "P8",
+      "P6",
+      "P4",
+      "P2",
+      "CP2",
+      "CP4",
+      "CP6",
+      "F2",
+      "F6",
+      "Fp2"
+    ],
+    "channel_policy": "wrapper permutes meta['ch_names'] into this order by canonical name; falls back to native order with a warning"
+  },
+  "package_files": {
+    "submission.py": "9d4f41fdade2790762b2f416fa0eb4b025a573e6d49d60e8355211bde63cb5de",
+    "weights.pt": "17feb41a09d24ecf5b138307d03f222fb500d90dbbca87f13bd3d323c3f3d2ad"
+  },
+  "upload_zip": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\submission\\NB-078-seed34-chnames.zip",
+  "upload_zip_sha256": "ba95ba785cedd1e64500e9b3b38a00a5cb52de251d088cad23bcbfe1a0113c5f"
+}

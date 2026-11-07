@@ -175,7 +175,18 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
     missing = [key for key in missing if not key.startswith(("metrics.", "test_full"))]
     if missing or unexpected:
         raise RuntimeError(f"Checkpoint/model mismatch. missing={missing} unexpected={unexpected}")
-    if args.per_window_channel_normalize or args.pre_stimulus_mask_samples:
+    channels = list(experiment.data.neuro._channels.keys())
+    permutation = None
+    if args.channel_order == "alphabetical":
+        permutation = torch.tensor(sorted(range(len(channels)), key=lambda i: channels[i].lower()))
+    elif args.channel_order.startswith("random:"):
+        gen = torch.Generator().manual_seed(int(args.channel_order.split(":", 1)[1]))
+        permutation = torch.randperm(len(channels), generator=gen)
+    elif args.channel_order != "native":
+        raise ValueError("--channel-order must be native, alphabetical or random:<seed>")
+    if permutation is not None:
+        print("Channel order presented to the model:", [channels[i] for i in permutation.tolist()], flush=True)
+    if args.per_window_channel_normalize or args.pre_stimulus_mask_samples or permutation is not None or args.common_average_reference:
         normalizer = PerWindowChannelNormalize() if args.per_window_channel_normalize else None
         mask = PreStimulusZeroMask(args.pre_stimulus_mask_samples, args.expected_time_samples) if args.pre_stimulus_mask_samples else None
         original_forward_inputs = module._forward_inputs
@@ -183,6 +194,11 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
         def transformed_forward_inputs(self, batch):
             inputs = original_forward_inputs(batch)
             neuro = inputs[self._input_name]
+            if permutation is not None:
+                # Simulate a cohort whose electrodes arrive in a different order.
+                neuro = neuro[:, permutation.to(neuro.device), :]
+            if args.common_average_reference:
+                neuro = neuro - neuro.mean(dim=1, keepdim=True)
             if normalizer is not None:
                 neuro = normalizer(neuro)
             if mask is not None:
@@ -261,6 +277,10 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
         "adversary_keys": len(adversary_keys),
         "per_window_channel_normalize": args.per_window_channel_normalize,
         "pre_stimulus_mask_samples": args.pre_stimulus_mask_samples,
+        "channel_order": args.channel_order,
+        "channels_native": channels,
+        "channels_presented": channels if permutation is None else [channels[i] for i in permutation.tolist()],
+        "common_average_reference": args.common_average_reference,
         "evaluated_subjects": manifest["split"]["validation_subjects"],
         "n_windows": int(cursor),
         "n_gallery_images": len(gallery_paths),
@@ -405,6 +425,10 @@ def main() -> None:
                         default="clip-single-positive")
     parser.add_argument("--contrastive-temperature", type=float, default=0.07)
     parser.add_argument("--batch-size", type=int, default=256, help="Evaluation batch size")
+    parser.add_argument("--channel-order", default="native",
+                        help="Sensitivity test: present channels in 'native', 'alphabetical' or 'random:<seed>' order")
+    parser.add_argument("--common-average-reference", action="store_true",
+                        help="Sensitivity test: subtract the across-channel mean per sample before normalization")
     parser.add_argument("--limit-batches", type=int, default=0, help="Smoke test: stop after this many batches")
     args = parser.parse_args()
     if args.score_only is not None:

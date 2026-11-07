@@ -416,3 +416,10 @@ Judge every future candidate on the large-gallery metric. The next cheap,
 zero-risk step is sealed-specific hardening of the submission wrapper
 (channel-name permutation, common average reference) and a constant-model
 upload to measure the sealed chance floor.
+Update (2026-11-07, later): channel-order sensitivity tests explain the
+sealed chance score. NB-076 evaluated with channels in alphabetical order is
+at chance (7 hits, inverse normalized rank 0.514); a random order keeps only
+20% of the signal; a common average reference changes nothing in rank
+metrics. The wrapper now permutes by channel name. Upload order: the
+hardened NB-078 package first (isolates the channel-order effect with
+identical weights), then the constant floor package.

@@ -33,13 +33,16 @@ def main() -> None:
 
     with zipfile.ZipFile(args.zip) as z, tempfile.TemporaryDirectory() as tmp:
         names = sorted(z.namelist())
-        assert names == ["submission.py", "weights.pt"], f"unexpected ZIP layout: {names}"
+        assert names in (["submission.py", "weights.pt"], ["submission.py", "weights.npz"]), f"unexpected ZIP layout: {names}"
         z.extractall(tmp)
         spec = importlib.util.spec_from_file_location("submission", Path(tmp) / "submission.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+        import json
+        ch_file = Path(__file__).resolve().parents[1] / "results" / "gallery" / "xu2025-channels.json"
+        ch_names = json.loads(ch_file.read_text(encoding="utf-8"))["ch_names"] if ch_file.is_file() and args.n_chans == 32 else None
         meta = {"n_chans": args.n_chans, "n_times": args.n_times, "n_outputs": args.n_outputs,
-                "device": device, "submission_dir": Path(tmp), "sfreq": 256.0}
+                "device": device, "submission_dir": Path(tmp), "sfreq": 256.0, "ch_names": ch_names}
         model = mod.Solver().load_model(meta)
 
         g = torch.Generator().manual_seed(0)
@@ -53,6 +56,17 @@ def main() -> None:
         assert torch.equal(model.predict(X), out), "non-deterministic"
         assert torch.allclose(model.predict(X + 5.0), out, atol=1e-4), "not invariant to per-window offset"
         assert torch.allclose(model.predict(X * 3.0), out, atol=1e-4), "not invariant to per-window scale"
+        if ch_names is not None and hasattr(model, "permutation"):
+            # Channel-name robustness: shuffle channels and their names; output must not change.
+            cperm = torch.randperm(args.n_chans, generator=g)
+            meta_shuffled = dict(meta, ch_names=[ch_names[i] for i in cperm.tolist()])
+            shuffled = mod.Solver().load_model(meta_shuffled)
+            assert torch.allclose(shuffled.predict(X[:, cperm.to(device), :]), out, atol=1e-5), "not invariant to channel order given names"
+            meta_lower = dict(meta, ch_names=[f"EEG {n.lower()}-REF" for n in ch_names])
+            assert torch.allclose(mod.Solver().load_model(meta_lower).predict(X), out, atol=1e-5), "name canonicalization failed"
+            meta_none = dict(meta, ch_names=None)
+            assert torch.allclose(mod.Solver().load_model(meta_none).predict(X), out, atol=1e-5), "missing names must fall back to native order"
+            print("channel-name permutation, canonicalization and fallback: OK")
         print(f"PASS {args.zip.name}: device={device}, out={tuple(out.shape)}, "
               f"std={out.std().item():.4f}; strict load, order/size/determinism, offset/scale invariance OK")
         print("Note: synthetic inputs only; this checks the contract, not accuracy or channel order.")

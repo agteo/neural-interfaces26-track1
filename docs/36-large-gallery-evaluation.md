@@ -77,12 +77,30 @@ and matched NB-076 within counting noise on every large-gallery metric. See
 - Seed/recipe ensembles raise inverse normalized rank by about 0.004 and do
   not change Top-5. The EEGNet signal, not its post-processing, is the limit.
 
-## Where this leaves the sealed submission
+## Why the sealed score was at chance: electrode order (measured 2026-11-07)
 
 The development model is about four times chance on a 16,740-image gallery,
-yet the sealed score was at chance. Two sealed-specific factors are untested
-and cheap: the electrode order of the hidden cohort (our wrapper ignores
-`meta["ch_names"]`) and the reference. Hardening the wrapper to permute
-channels by name and to apply a common average reference is the next
-zero-risk change before another upload; a constant MeanEmbedding upload
-would measure the sealed chance floor directly.
+yet the sealed score was at chance. Sensitivity tests on NB-076 with the
+same participants and gallery:
+
+| Channels presented in | Subject-agg Top-5 | Hits | Top-1% | Inverse normalized rank | Median rank |
+|---|---:|---:|---:|---:|---:|
+| Native (training) order | 0.125% | 42 | 2.97% | 0.641 | 5,107 |
+| Random order (seed 0) | 0.048% | 16 | 1.34% | 0.540 | 7,398 |
+| Alphabetical order | 0.021% | 7 | 1.09% | 0.514 | 8,003 |
+| Native order + common average reference | 0.075% | 25 | 2.97% | 0.641 | 5,082 |
+| Chance | 0.030% | 10 | 1.00% | 0.500 | 8,370 |
+
+A wrong electrode order removes most or all of the signal; alphabetical
+order, the most plausible order a platform would use, lands exactly at
+chance, which is the sealed outcome. The uploaded wrapper ignored
+`meta["ch_names"]`. The reference is not the dominant risk: a common
+average reference leaves the rank metrics unchanged.
+
+Consequences: the wrapper now stores the training electrode order and
+permutes the platform's channels by canonical name
+(`submission/NB-078-seed34-chnames.zip`, same weights as the first upload,
+replay passed). The constant `submission/MeanEmbedding-floor.zip` measures
+the sealed chance floor (5 / gallery size). Expected sealed score for the
+hardened package: about 0.0003 to 0.0004 if order was the problem, about
+0.0001 otherwise.

@@ -5,3 +5,13 @@ Use this directory to make competition-ready submission packages easy to find.
 - Put a submission package here only after it has passed its documented replay or contract check.
 - Keep each package's source experiment artifact and checksum recorded in `experiments/configs/` and `experiments/ledger.csv`.
 - Do not move historical packages from `results/NB-XXX/` without also updating every recorded artifact reference.
+
+## Packages
+
+| ZIP | SHA-256 | Contents | Status |
+|---|---|---|---|
+| `NB-078-seed34-chnames.zip` | `ba95ba785cedd1e64500e9b3b38a00a5cb52de251d088cad23bcbfe1a0113c5f` | NB-078 weights + training `ch_names`; wrapper permutes platform channels by name | replay passed 2026-11-07; ready to upload |
+| `MeanEmbedding-floor.zip` | `836fa6ec2f18cd784bf459a4cf6f4b8f1812eb292e33a3daf6ef35732c63d5f6` | organizer constant solver + mean public-image DINOv2 target | loads and predicts; ready to upload (chance-floor measurement) |
+
+The package directories beside each ZIP hold `provenance.json`. ZIP files
+and `weights.*` are git-ignored; rebuild with `scripts/package_sealed_submission.py`.

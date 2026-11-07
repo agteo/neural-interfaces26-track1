@@ -32,6 +32,10 @@ def main() -> None:
     parser.add_argument("--center-vector", type=Path,
                         help="NPZ/NPY with a (1536,) center vector (key 'center' for NPZ) stored in weights.pt as 'center_vector'")
     parser.add_argument("--center-scale", type=float, default=1.0, help="multiply the stored center vector by this factor")
+    parser.add_argument("--ch-names", type=Path,
+                        help="JSON with key 'ch_names': the training electrode order, stored in weights.pt so the wrapper "
+                             "can permute the platform's channels by name (default: results/gallery/xu2025-channels.json)")
+    parser.add_argument("--no-ch-names", action="store_true", help="do not store training channel names (legacy layout)")
     args = parser.parse_args()
 
     ckpt_path = args.checkpoint.resolve()
@@ -59,30 +63,41 @@ def main() -> None:
     submission, weights = output / "submission.py", output / "weights.pt"
     shutil.copy2(template, submission)
     center_provenance = None
-    if args.center_vector is None:
+    ch_names = None
+    if not args.no_ch_names:
+        ch_path = args.ch_names or Path(__file__).resolve().parents[1] / "results" / "gallery" / "xu2025-channels.json"
+        ch_names = json.loads(ch_path.read_text(encoding="utf-8"))["ch_names"]
+        if len(ch_names) != args.n_chans:
+            raise RuntimeError(f"{ch_path} lists {len(ch_names)} channels but --n-chans is {args.n_chans}")
+    if args.center_vector is None and ch_names is None:
         shutil.copy2(ckpt_path, weights)
     else:
         import numpy as np
 
-        loaded = np.load(args.center_vector, allow_pickle=False)
-        center = np.asarray(loaded["center"] if hasattr(loaded, "files") else loaded, dtype=np.float32).reshape(-1)
-        if center.shape != (1536,) or not np.isfinite(center).all():
-            raise RuntimeError("center vector must be a finite (1536,) array")
-        center = center * args.center_scale
+        center = None
+        if args.center_vector is not None:
+            loaded = np.load(args.center_vector, allow_pickle=False)
+            center = np.asarray(loaded["center"] if hasattr(loaded, "files") else loaded, dtype=np.float32).reshape(-1)
+            if center.shape != (1536,) or not np.isfinite(center).all():
+                raise RuntimeError("center vector must be a finite (1536,) array")
+            center = center * args.center_scale
+            center_provenance = {
+                "source": str(args.center_vector.resolve()),
+                "source_sha256": sha256(args.center_vector),
+                "scale": args.center_scale,
+                "norm": float(np.linalg.norm(center)),
+                "policy": "output = L2-normalize(EEGNet(x)) - center_vector; vector derived from training-image targets only",
+            }
         slim = {
             "state_dict": {key: value for key, value in state.items() if key.startswith("model.")},
             "epoch": checkpoint.get("epoch"),
             "global_step": checkpoint.get("global_step"),
-            "center_vector": torch.from_numpy(center),
         }
+        if center is not None:
+            slim["center_vector"] = torch.from_numpy(center)
+        if ch_names is not None:
+            slim["ch_names"] = list(ch_names)
         torch.save(slim, weights)
-        center_provenance = {
-            "source": str(args.center_vector.resolve()),
-            "source_sha256": sha256(args.center_vector),
-            "scale": args.center_scale,
-            "norm": float(np.linalg.norm(center)),
-            "policy": "output = L2-normalize(EEGNet(x)) - center_vector; vector derived from training-image targets only",
-        }
     with zipfile.ZipFile(upload_zip, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.write(submission, submission.name)
         archive.write(weights, weights.name)
@@ -98,6 +113,8 @@ def main() -> None:
             "per_window_channel_normalization": {"unbiased": False, "std_floor": 1e-4},
             "leading_zero_mask_samples": 24,
             "output_centering": center_provenance,
+            "training_ch_names": ch_names,
+            "channel_policy": "wrapper permutes meta['ch_names'] into this order by canonical name; falls back to native order with a warning" if ch_names else "native order assumed",
         },
         "package_files": {"submission.py": sha256(submission), "weights.pt": sha256(weights)},
         "upload_zip": str(upload_zip),

@@ -1,0 +1,6 @@
+{
+  "purpose": "constant-prediction chance-floor measurement; sealed score = 5 / gallery size",
+  "embedding": "mean DINOv2-giant target over the 16,740 public Xu2025 images",
+  "zip_sha256": "836fa6ec2f18cd784bf459a4cf6f4b8f1812eb292e33a3daf6ef35732c63d5f6",
+  "source_gallery_sha256": "03f47a0bc4d863831ac0895ba9ff476623fd61bf4dac38812cb4fedffa9079af"
+}

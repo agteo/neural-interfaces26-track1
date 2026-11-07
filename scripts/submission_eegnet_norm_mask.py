@@ -3,12 +3,19 @@
 This file is intentionally self-contained because Codabench receives it inside
 the submission ZIP.  It reproduces Sealed-EEGNet's inference contract exactly:
 per-window, per-channel temporal standardization (population standard
-deviation, floor 1e-4), followed by a leading 24-sample zero mask.  If the
-weights file carries a ``center_vector`` (a fixed 1536-dimensional vector
-derived from training-image targets only), the L2-normalized prediction has
-that vector subtracted before it is returned: a stateless output centering
-that removes the shared mean direction of the embedding space so cosine
-ranking against a large gallery is not dominated by hub images.
+deviation, floor 1e-4), followed by a leading 24-sample zero mask.
+
+Two optional, stateless extras are read from ``weights.pt`` when present:
+
+* ``ch_names``: the electrode order the network was trained with.  At load
+  time the platform's ``meta["ch_names"]`` is matched to it by name and the
+  input channels are permuted into the training order before the forward
+  pass.  Without this the spatial filters would silently assume the hidden
+  cohort's electrode order equals the public Alljoined-1.6M cache order.  If
+  the names cannot be matched the native order is used and a warning is
+  printed, so the submission never fails to load.
+* ``center_vector``: a fixed 1536-dimensional vector derived from
+  training-image targets only, subtracted from the L2-normalized prediction.
 """
 
 import torch
@@ -22,16 +29,28 @@ MASKED_SAMPLES = 24
 STD_FLOOR = 1e-4
 
 
+def _canonical(name):
+    name = str(name).strip()
+    if name.upper().startswith("EEG "):
+        name = name[4:]
+    return name.split("-", 1)[0].strip().upper()
+
+
 def _load_neuralbench_weights(module, path, device):
-    """Load the EEGNet weights (and optional center vector) from a checkpoint."""
+    """Load the EEGNet weights; return (center_vector, training_ch_names)."""
     checkpoint = torch.load(path, map_location=device, weights_only=True)
-    center = checkpoint.get("center_vector") if isinstance(checkpoint, dict) else None
+    center, ch_names = None, None
+    if isinstance(checkpoint, dict):
+        center = checkpoint.get("center_vector")
+        ch_names = checkpoint.get("ch_names")
     if center is not None:
         center = torch.as_tensor(center, dtype=torch.float32, device=device).reshape(-1)
         if center.numel() != getattr(module, "n_outputs", center.numel()):
             raise RuntimeError("center_vector does not match the model output width")
         if not torch.isfinite(center).all():
             raise RuntimeError("center_vector is not finite")
+    if ch_names is not None:
+        ch_names = [str(name) for name in ch_names]
     state = checkpoint.get("state_dict", checkpoint)
     expected = module.state_dict()
     if any(key.startswith("model.") for key in state):
@@ -48,7 +67,39 @@ def _load_neuralbench_weights(module, path, device):
             f"Missing keys: {missing}"
         )
     module.load_state_dict(state, strict=True)
-    return center
+    return center, ch_names
+
+
+def channel_permutation(platform_names, training_names):
+    """Index tensor so that ``X[:, perm]`` presents channels in training order.
+
+    Returns ``None`` (identity) when either list is missing, the counts differ,
+    or any training channel cannot be found among the platform channels.
+    """
+    if not platform_names or not training_names:
+        return None
+    if len(platform_names) != len(training_names):
+        print(f"[Sealed-EEGNet] channel count mismatch: platform {len(platform_names)} vs "
+              f"training {len(training_names)}; using native order")
+        return None
+    lookup = {}
+    for index, name in enumerate(platform_names):
+        lookup.setdefault(_canonical(name), index)
+    perm = []
+    for name in training_names:
+        key = _canonical(name)
+        if key not in lookup:
+            print(f"[Sealed-EEGNet] channel {name!r} not found in platform channels "
+                  f"{list(platform_names)}; using native order")
+            return None
+        perm.append(lookup[key])
+    if len(set(perm)) != len(perm):
+        print("[Sealed-EEGNet] platform channel names are not unique; using native order")
+        return None
+    if perm == list(range(len(perm))):
+        return None
+    print(f"[Sealed-EEGNet] permuting platform channels into training order: {perm}")
+    return torch.tensor(perm, dtype=torch.long)
 
 
 class NormMaskEEGNetImage:
@@ -59,6 +110,7 @@ class NormMaskEEGNetImage:
             )
         self.device = device
         self.center = None
+        self.permutation = None
         self.net = EEGNet(
             n_chans=n_chans,
             n_times=n_times,
@@ -73,6 +125,8 @@ class NormMaskEEGNetImage:
                 "Expected EEG shaped (batch, channels, 120), got "
                 f"{tuple(X.shape)}"
             )
+        if self.permutation is not None:
+            X = X[:, self.permutation.to(X.device), :]
         mean = X.mean(dim=-1, keepdim=True)
         std = X.std(dim=-1, keepdim=True, unbiased=False).clamp_min(STD_FLOOR)
         X = (X - mean) / std
@@ -95,10 +149,16 @@ class Solver(CompetSolver):
             n_outputs=meta["n_outputs"],
             device=meta["device"],
         )
-        model.center = _load_neuralbench_weights(
+        model.center, training_names = _load_neuralbench_weights(
             model.net,
             meta["submission_dir"] / "weights.pt",
             meta["device"],
         )
+        platform_names = meta.get("ch_names")
+        if training_names is None:
+            print("[Sealed-EEGNet] weights carry no training channel names; using native order")
+        else:
+            print(f"[Sealed-EEGNet] platform channels: {platform_names}")
+            model.permutation = channel_permutation(platform_names, training_names)
         model.net.eval()
         return model
