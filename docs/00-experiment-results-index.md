@@ -56,6 +56,10 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | LG-076 / LG-078 / LG-080 | Xu2025Alljoined, 16,740-image gallery | 34 | completed | 0.1254% / 0.1045% / 0.1135% | large-gallery metric adopted | [Large-gallery evaluation](36-large-gallery-evaluation.md) |
 | NB-080 | Xu2025Alljoined | 34 | completed | 0.1135% (large gallery) | reject gallery-negative InfoNCE | [NB-080 record](../experiments/configs/NB-080.md) |
 | RV-001 | Xu2025Alljoined | — | completed | 0.036% (large gallery, chance 0.030%) | reject frozen REVE ridge | [RV-001 record](../experiments/configs/RV-001.md) |
+| NB-081 | Xu2025Alljoined | 34 | completed | 0.125% (large gallery); invNR 0.673 | promote three-pass budget | [NB-081 record](../experiments/configs/NB-081.md) |
+| NB-082 | Xu2025Alljoined | 34 | completed | 0.245% (large gallery); invNR 0.704 | promote wide EEGNet; sealed package built | [NB-082 record](../experiments/configs/NB-082.md) |
+| NB-083 | Xu2025Alljoined | 34 | planned | pending | final model of the NB-082 recipe | [NB-083 record](../experiments/configs/NB-083.md) |
+| Sealed | hidden 2026 Alljoined cohort | — | — | NB-078 native order 0.000112; with channel names 0.00032; leader 0.001123 | electrode order explained the first score | [Large-gallery evaluation](36-large-gallery-evaluation.md) |
 
 The scores across different datasets are not direct model comparisons. Their
 candidate galleries, participants, recording setups, and aggregation behavior

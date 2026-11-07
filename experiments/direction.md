@@ -429,3 +429,16 @@ development metric now predicts the sealed regime. Next: upload the constant
 floor package to fix chance, then pursue stronger large-gallery retrieval
 (broader public-data pretraining per NB-079, longer exposure, and
 channel-robust training) judged only on `large_gallery_eval.py`.
+
+## Position after NB-082 (2026-11-08)
+
+Two levers moved the large-gallery metric: training exposure (NB-081, three
+passes: inverse normalized rank 0.641 to 0.673, Top-5 unchanged) and
+capacity (NB-082, wide EEGNet F1=32/D=4/F2=128: Top-5 42 to 82 hits,
+inverse normalized rank 0.704). The NB-082 recipe is the strict baseline and
+the sealed candidate (`submission/NB-082-seed34-wide.zip`). NB-083 retrains
+it with one more participant for the final package. After that, the
+remaining levers in order are: wider or deeper variants on the same budget
+(one change at a time), a second model seed for an ensemble judged on the
+large gallery, and broader public-data pretraining (NB-079). The leader sits
+at 0.001123 sealed; the NB-082 recipe is expected near 0.0006.
