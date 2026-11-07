@@ -104,3 +104,15 @@ replay passed). The constant `submission/MeanEmbedding-floor.zip` measures
 the sealed chance floor (5 / gallery size). Expected sealed score for the
 hardened package: about 0.0003 to 0.0004 if order was the problem, about
 0.0001 otherwise.
+
+## Sealed confirmation (2026-11-08)
+
+The hardened package scored **0.00032** subject-aggregated Top-5 on the
+sealed leaderboard (Top-1 0.000071; unaggregated Top-5 0.000226), 2.9 times
+the first upload's 0.000112 with identical weights, inside the predicted
+0.0003 to 0.0004 band and level with the organizer's best sealed baseline
+(0.000328). The electrode-order diagnosis is confirmed, and the development
+metric's ratio to chance (3.5x) transferred to the sealed cohort (about 3x).
+From here the leaderboard can only move through genuinely stronger
+large-gallery retrieval; every point of inverse normalized rank on the
+16,740-image metric is now expected to show up on Codabench.

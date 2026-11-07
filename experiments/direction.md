@@ -423,3 +423,9 @@ at chance (7 hits, inverse normalized rank 0.514); a random order keeps only
 metrics. The wrapper now permutes by channel name. Upload order: the
 hardened NB-078 package first (isolates the channel-order effect with
 identical weights), then the constant floor package.
+Sealed confirmation (2026-11-08): the channel-name package scored 0.00032
+(2.9x the first upload, equal to the organizer's best baseline). The
+development metric now predicts the sealed regime. Next: upload the constant
+floor package to fix chance, then pursue stronger large-gallery retrieval
+(broader public-data pretraining per NB-079, longer exposure, and
+channel-robust training) judged only on `large_gallery_eval.py`.
