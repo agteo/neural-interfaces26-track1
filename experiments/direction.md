@@ -447,3 +447,9 @@ NB-082 within noise (72 versus 82 hits, identical rank metrics) and is the
 final-model upload candidate. Next is NB-084, doubling width again to test
 whether capacity is saturated; then a wide-model seed ensemble or
 public-data pretraining.
+Update (2026-11-08): NB-084 (F1=64, F2=256, 1.26M parameters) reached 93
+hits and inverse normalized rank 0.710, a small consistent gain below the
+predeclared promotion bar. Width is saturating; NB-083 stays the upload
+candidate. Next is a wide-model seed ensemble judged on the large gallery
+(NB-082 + NB-084 averaging as a free first check), then public-data
+pretraining.

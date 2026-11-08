@@ -45,6 +45,7 @@ participants are never loaded.
 | NB-081 ClipLoss, 90 epochs (3 passes) | 0.125% | 42 | 3.85% | 0.6731 | 4,414 |
 | **NB-082 wide EEGNet (617k params), 90 epochs** | **0.245%** | **82** | 5.27% | 0.7041 | 3,730 |
 | NB-083 same recipe, 17 training participants | 0.215% | 72 | 5.30% | 0.7042 | 3,730 |
+| NB-084 wider EEGNet (1.26M params), 90 epochs | 0.278% | 93 | 5.53% | 0.7099 | 3,619 |
 
 The EEGNet signal is real (about 3.5 to 4 times chance, median rank around
 5,100 of 16,740) but far too weak for Top-5 in a large gallery.

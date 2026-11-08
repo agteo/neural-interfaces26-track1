@@ -67,7 +67,7 @@ participant/image-held-out evaluation before promoting a transfer model.
 | 3c | large-gallery metric (LG-076/078/080), NB-080 gallery InfoNCE, RV-001 frozen REVE ridge, centering, ensembles | completed 2026-11-07: metric adopted (`docs/36`); NB-080, centering, REVE and ensembles all rejected on it |
 | 3d | NB-081 three-pass budget, NB-082 wide EEGNet | completed 2026-11-08: NB-082 doubles large-gallery Top-5 (82 vs 42 hits); promoted recipe and sealed package |
 | 3e | NB-083 final model (NB-082 recipe + one participant), package, upload | completed 2026-11-08: 72 hits vs 82 (within noise), rank metrics identical; packaged, replay passed; upload candidate |
-| 3f | NB-084 double width again (F1=64, D=4, F2=256), then a wide-model seed ensemble or public-data pretraining | planned; commands and decision rule in `experiments/configs/NB-084.md` |
+| 3f | NB-084 double width again (F1=64, D=4, F2=256), then a wide-model seed ensemble or public-data pretraining | NB-084 completed 2026-11-08: 93 hits vs 82, invNR 0.710 vs 0.704; below the promotion bar, width saturated; next a wide-model seed ensemble |
 | 4 | broader public-data pretraining followed by Alljoined fine-tuning (NB-079, draft) | channel-mapping and leakage audit pass first; judge on the large-gallery metric, not 200-image cells |
 | 5 | a new ATCNet recipe | only revisit with a materially different, predeclared architecture hypothesis; NB-036/037's explicit recipe is rejected at 5.50% Top-5 |
 | 6 | ensemble of retained models | only if component models make different errors and combined inference stays within the one-A100, 80-minute contest limit |
