@@ -60,6 +60,7 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-082 | Xu2025Alljoined | 34 | completed | 0.245% (large gallery); invNR 0.704 | promote wide EEGNet; sealed package built | [NB-082 record](../experiments/configs/NB-082.md) |
 | NB-083 | Xu2025Alljoined | 34 | completed | 0.215% (large gallery); invNR 0.704 | final-model upload candidate | [NB-083 record](../experiments/configs/NB-083.md) |
 | NB-084 | Xu2025Alljoined | 34 | completed | 0.278% (large gallery, 93 hits); invNR 0.710 | width saturated: small consistent gain below promotion bar; not packaged | [NB-084 record](../experiments/configs/NB-084.md) |
+| NB-079 | Gifford2022Large then Xu2025Alljoined | 34 | planned | pending | test whether pretraining on 10 THINGS-EEG2 participants helps (vs NB-084) | [NB-079 record](../experiments/configs/NB-079.md) |
 | Sealed | hidden 2026 Alljoined cohort | — | — | NB-078 native order 0.000112; with channel names 0.00032; leader 0.001123 | electrode order explained the first score | [Large-gallery evaluation](36-large-gallery-evaluation.md) |
 
 The scores across different datasets are not direct model comparisons. Their

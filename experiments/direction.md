@@ -456,3 +456,9 @@ pretraining.
 Update (2026-11-08): the NB-082 + NB-084 average scored 79 hits and inverse
 normalized rank 0.704 (no gain; the models agree at cosine 0.87). Seed
 ensembling is deprioritized; public-data pretraining (NB-079) is next.
+Update (2026-11-08): NB-079 is prepared. Xu2025's images are the THINGS-EEG2
+set, so Gifford2022Large gives 10 more participants on the same images, with
+all 32 Xu2025 electrodes present by name. Stage A (NB-079P) pretrains the
+NB-084 network there with cell-5 held-out images removed; stage B (NB-079)
+fine-tunes NB-084 from it. Judged against LG-084 (promote at about 112 hits
+or +0.01 inverse normalized rank).

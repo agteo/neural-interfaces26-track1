@@ -371,6 +371,53 @@ def build_manifest(
     }
 
 
+def _init_channel_names(checkpoint: Path) -> list[str] | None:
+    """Input channel order recorded by the run that produced ``checkpoint``."""
+    for root in (checkpoint.parent.parent.parent, checkpoint.parent.parent.parent.parent):
+        events = root / "events.jsonl"
+        if events.is_file():
+            for line in events.read_text(encoding="utf-8").splitlines():
+                record = json.loads(line)
+                if record.get("event") == "input_channels":
+                    return list(record["names"])
+    return None
+
+
+def load_init_checkpoint(path: Path) -> dict:
+    """Read model weights (and recorded channel order) for ``--init-checkpoint``."""
+    if not path.is_file():
+        raise FileNotFoundError(f"Init checkpoint does not exist: {path}")
+    state = torch.load(path, map_location="cpu", weights_only=False)
+    model_state = {
+        key.removeprefix("model."): value
+        for key, value in state.get("state_dict", {}).items() if key.startswith("model.")
+    }
+    if not model_state:
+        raise RuntimeError(f"Init checkpoint has no model.* weights: {path}")
+    channels = _init_channel_names(path)
+    if channels is None:
+        raise RuntimeError(
+            "Init checkpoint's run did not record its input channel order (events.jsonl 'input_channels'); "
+            "refusing to transfer spatial filters blindly"
+        )
+    return {"path": str(path), "sha256": _sha256(path), "epoch": state.get("epoch"),
+            "global_step": state.get("global_step"), "model_state": model_state, "channels": channels}
+
+
+def apply_init_checkpoint(model: nn.Module, init: dict, channels: list[str]) -> None:
+    """Strictly load ``init`` into ``model`` after checking the channel order matches."""
+    if list(channels) != list(init["channels"]):
+        raise RuntimeError(
+            "Input channel order differs between the init checkpoint and this run: "
+            f"init={init['channels']} this={list(channels)}"
+        )
+    own = model.state_dict()
+    mismatched = [k for k, v in init["model_state"].items() if k in own and own[k].shape != v.shape]
+    if mismatched:
+        raise RuntimeError(f"Init checkpoint tensor shapes differ: {mismatched[:5]}")
+    model.load_state_dict(init["model_state"], strict=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Fresh artifact directory")
@@ -440,6 +487,10 @@ def main() -> None:
                         help="Prior manifest whose validation participants and images are excluded")
     parser.add_argument("--must-differ-from-manifest", type=Path,
                         help="Existing manifest whose validation people and images must differ")
+    parser.add_argument("--manifest-file", type=Path,
+                        help="Use this precomputed split manifest (e.g. a non-Xu2025 pretraining study) instead of building the Xu2025 split")
+    parser.add_argument("--init-checkpoint", type=Path,
+                        help="Initialize the brain model from this checkpoint's model.* weights (strict, same input channels) before training")
     parser.add_argument("--final-all-participants", action="store_true",
                         help="Final-model mode: train on 19 participants (one would-be test participant joins "
                              "training); validation cell unchanged, one test participant stays reserved")
@@ -527,12 +578,24 @@ def main() -> None:
     for path in exclusion_manifests:
         if not path.is_file():
             raise FileNotFoundError(f"Excluded validation manifest does not exist: {path}")
-    manifest = build_manifest(
-        source,
-        split_seed=args.split_seed,
-        exclude_validation_manifests=exclusion_manifests,
-        final_training=args.final_all_participants,
-    )
+    if args.manifest_file is not None:
+        if exclusion_manifests or args.final_all_participants:
+            raise ValueError("--manifest-file cannot be combined with --exclude-validation-manifest or --final-all-participants")
+        args.manifest_file = args.manifest_file.resolve()
+        manifest = json.loads(args.manifest_file.read_text(encoding="utf-8"))
+        if not {"split", "audit"} <= set(manifest):
+            raise RuntimeError("--manifest-file must contain 'split' and 'audit' sections")
+    else:
+        manifest = build_manifest(
+            source,
+            split_seed=args.split_seed,
+            exclude_validation_manifests=exclusion_manifests,
+            final_training=args.final_all_participants,
+        )
+    init_state = None
+    if args.init_checkpoint is not None:
+        args.init_checkpoint = args.init_checkpoint.resolve()
+        init_state = load_init_checkpoint(args.init_checkpoint)
     manifest_reference = args.manifest_reference.resolve() if args.manifest_reference else None
     if manifest_reference is not None:
         if not manifest_reference.is_file():
@@ -717,6 +780,10 @@ def main() -> None:
                 "n_gallery_classes": int(len(gallery_rows)),
                 "batch_size": args.batch_size,
             }, indent=2))
+        if init_state is not None:
+            print(json.dumps({"init_checkpoint": {k: init_state[k] for k in ("path", "sha256", "epoch", "global_step")},
+                              "init_channels": init_state["channels"],
+                              "n_init_tensors": len(init_state["model_state"])}, indent=2))
         if resume_state is not None:
             print(
                 f"Resume checkpoint valid: epoch {resume_state['epoch']}, "
@@ -914,6 +981,14 @@ def main() -> None:
             },
         },
         "review_epochs": [epoch for epoch in (20, args.epochs) if epoch <= args.epochs],
+        "manifest_file": None if args.manifest_file is None else {
+            "path": str(args.manifest_file), "sha256": _sha256(args.manifest_file)
+        },
+        "init_checkpoint": None if init_state is None else {
+            "path": init_state["path"], "sha256": init_state["sha256"],
+            "epoch": init_state["epoch"], "global_step": init_state["global_step"],
+            "channels": init_state["channels"],
+        },
         "manifest_reference": None if manifest_reference is None else {
             "path": str(manifest_reference), "sha256": _sha256(manifest_reference)
         },
@@ -1242,6 +1317,14 @@ def main() -> None:
                 input="predicted 1536-dimensional image embedding",
                 policy="training loss only; no subject identity supplied in validation or inference",
             )
+        input_channels = [str(name) for name in self.data.neuro._channels]
+        if args.resume is None:
+            event("input_channels", names=input_channels, n=len(input_channels))
+        if init_state is not None and args.resume is None:
+            apply_init_checkpoint(self._brain_module.model, init_state, input_channels)
+            event("init_checkpoint", path=init_state["path"], sha256=init_state["sha256"],
+                  epoch=init_state["epoch"], global_step=init_state["global_step"],
+                  policy="strict load of model.* weights before the first validation; optimizer and schedule start fresh")
         # Let ``trainer.fit(..., ckpt_path=...)`` restore the model and trainer
         # state before its next validation. A preliminary validation here would
         # otherwise evaluate freshly initialized weights on a resume.

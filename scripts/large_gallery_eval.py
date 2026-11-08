@@ -125,9 +125,12 @@ def build_eval_manifest(base_manifest: dict, source: Path, subjects: list[str] |
 
 def collect(args: argparse.Namespace, output: Path) -> Path:
     checkpoint = args.checkpoint.resolve()
-    source_config = checkpoint.parent / "config.yaml"
+    # --config-from: evaluate these weights with another run's Xu2025 data
+    # configuration (e.g. a network pretrained on a different study).
+    config_anchor = args.config_from.resolve() if args.config_from else checkpoint
+    source_config = config_anchor.parent / "config.yaml"
     if not source_config.is_file():
-        source_config = checkpoint.parent.parent / "config.yaml"
+        source_config = config_anchor.parent.parent / "config.yaml"
     source_root = source_config.parent.parent.parent
     source_manifest = source_root / "split-manifest.json"
     if not source_config.is_file() or not source_manifest.is_file():
@@ -176,6 +179,11 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
     if missing or unexpected:
         raise RuntimeError(f"Checkpoint/model mismatch. missing={missing} unexpected={unexpected}")
     channels = list(experiment.data.neuro._channels.keys())
+    if args.config_from:
+        from run_nb017 import _init_channel_names
+        trained = _init_channel_names(checkpoint)
+        if trained is None or [str(c) for c in channels] != list(trained):
+            raise RuntimeError(f"--config-from channel order {channels} does not match the checkpoint's recorded order {trained}")
     permutation = None
     if args.channel_order == "alphabetical":
         permutation = torch.tensor(sorted(range(len(channels)), key=lambda i: channels[i].lower()))
@@ -413,6 +421,9 @@ def print_summary(results: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", type=Path, help="Retained strict-run checkpoint (selected.ckpt or a candidate)")
+    parser.add_argument("--config-from", type=Path,
+                        help="Checkpoint of a Xu2025 run whose config.yaml and split manifest define the evaluation data "
+                             "(default: the --checkpoint's own run); its architecture must match the weights")
     parser.add_argument("--score-only", type=Path, help="Existing artifact directory with predictions.npz; re-score only")
     parser.add_argument("--experiment-id", default="LG", help="Artifact identifier under results/")
     parser.add_argument("--output", type=Path, help="Fresh artifact directory")
