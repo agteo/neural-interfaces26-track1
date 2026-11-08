@@ -169,6 +169,10 @@ def main() -> None:
     source["path"] = str(DATA / "Gifford2022Large")
     config["data"]["study"]["steps"] = {"source": source, "split": steps["split"]}
     config["data"]["neuro"]["picks"] = list(target_channels)
+    # The 32 picks make the EEG cache folder name 143 characters long; under
+    # the default BCI\cache root that exceeds Windows' 260-character MAX_PATH
+    # (LongPathsEnabled is off).  A short root keeps paths near 250.
+    config["data"]["neuro"]["infra"]["folder"] = str(Path.home() / "nbc")
     (args.output / "gifford-source-config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
 
     audit = {
