@@ -442,3 +442,8 @@ remaining levers in order are: wider or deeper variants on the same budget
 (one change at a time), a second model seed for an ensemble judged on the
 large gallery, and broader public-data pretraining (NB-079). The leader sits
 at 0.001123 sealed; the NB-082 recipe is expected near 0.0006.
+Update (2026-11-08): NB-083 (NB-082 recipe plus one participant) matched
+NB-082 within noise (72 versus 82 hits, identical rank metrics) and is the
+final-model upload candidate. Next is NB-084, doubling width again to test
+whether capacity is saturated; then a wide-model seed ensemble or
+public-data pretraining.
