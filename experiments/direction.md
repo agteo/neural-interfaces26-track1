@@ -453,3 +453,6 @@ predeclared promotion bar. Width is saturating; NB-083 stays the upload
 candidate. Next is a wide-model seed ensemble judged on the large gallery
 (NB-082 + NB-084 averaging as a free first check), then public-data
 pretraining.
+Update (2026-11-08): the NB-082 + NB-084 average scored 79 hits and inverse
+normalized rank 0.704 (no gain; the models agree at cosine 0.87). Seed
+ensembling is deprioritized; public-data pretraining (NB-079) is next.
