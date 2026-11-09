@@ -468,3 +468,11 @@ reached 98 hits and inverse normalized rank 0.717 against NB-084's 93 and
 not packaged; NB-083 stays the upload candidate.
 Update (2026-11-09): NB-083 scored 0.000457 sealed (rank 63rd), 1.43 times
 the previous 0.00032 and about 41% of the leader's 0.001123.
+Update (2026-11-09): next is NB-085, the final model of the NB-079 recipe
+(17 training participants, Gifford-pretrained start). It is a deliberate
+exception to NB-079's no-gain result, because NB-079 has the best development
+numbers and uploads remain before 2026-11-21. Its expected sealed score is
+about 0.0005 to 0.00055, so it will not close the gap to the leader
+(0.001123). Width, seed averaging and sequential pretraining have each
+given little or nothing beyond NB-082. Training on Xu2025 and Gifford
+together is the main untested idea; it has no run or decision rule yet.

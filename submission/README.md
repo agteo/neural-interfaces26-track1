@@ -15,5 +15,7 @@ Use this directory to make competition-ready submission packages easy to find.
 | `NB-082-seed34-wide.zip` | `4805a09de0f7bbb106f09173b3af389b51a3972c4fb3a5a213edba3a5eaeec4b` | NB-082 wide EEGNet (F1 32, D 4, F2 128; 90 epochs; 16 participants) + `ch_names` + `model_kwargs` | replay passed 2026-11-08; ready to upload (expected about 0.0006) |
 | `MeanEmbedding-floor.zip` | `836fa6ec2f18cd784bf459a4cf6f4b8f1812eb292e33a3daf6ef35732c63d5f6` | organizer constant solver + mean public-image DINOv2 target | loads and predicts; ready to upload (chance-floor measurement) |
 
+Planned: `NB-085-seed34-gifford-final.zip` (not built yet; see `experiments/configs/NB-085.md`). It must declare Gifford2022Large / THINGS-EEG2 as public pretraining data.
+
 The package directories beside each ZIP hold `provenance.json`. ZIP files
 and `weights.*` are git-ignored; rebuild with `scripts/package_sealed_submission.py`.

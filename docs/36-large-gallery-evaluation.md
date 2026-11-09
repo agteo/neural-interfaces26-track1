@@ -153,3 +153,18 @@ That is 1.43 times the previous upload for a development step of 2.1 times
 (35 to 72 hits), so the large-gallery metric predicts the direction of
 sealed changes but overstates their size.
 
+## Width and pretraining after NB-082 (2026-11-09)
+
+- Doubling width again (NB-084, 1.26M parameters): 93 hits, inverse
+  normalized rank 0.7099. Below the promotion bar, so width is saturating.
+- Averaging NB-082 and NB-084: 79 hits, 0.7042. No gain; the two models'
+  predictions agree at a mean window cosine of 0.87.
+- Gifford2022Large pretraining: the Gifford-only network reaches 28 hits
+  and 0.5633 on Xu2025 with no Xu2025 training (about three times chance).
+  Fine-tuning NB-084 from it (NB-079) gives 98 hits and 0.7170, below the
+  promotion bar.
+
+A final model of the NB-079 recipe (NB-085) is planned as a deliberate
+exception, with an expected sealed score of about 0.0005 to 0.00055. See
+`experiments/configs/NB-079.md` and `experiments/configs/NB-085.md`.
+
