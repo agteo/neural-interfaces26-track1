@@ -462,3 +462,7 @@ all 32 Xu2025 electrodes present by name. Stage A (NB-079P) pretrains the
 NB-084 network there with cell-5 held-out images removed; stage B (NB-079)
 fine-tunes NB-084 from it. Judged against LG-084 (promote at about 112 hits
 or +0.01 inverse normalized rank).
+Update (2026-11-09): NB-079 (NB-084 fine-tuned from Gifford pretraining)
+reached 98 hits and inverse normalized rank 0.717 against NB-084's 93 and
+0.710, below the predeclared promotion bar. It is recorded as no gain and
+not packaged; NB-083 stays the upload candidate.

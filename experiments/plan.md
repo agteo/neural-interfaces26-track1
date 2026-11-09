@@ -68,7 +68,7 @@ participant/image-held-out evaluation before promoting a transfer model.
 | 3d | NB-081 three-pass budget, NB-082 wide EEGNet | completed 2026-11-08: NB-082 doubles large-gallery Top-5 (82 vs 42 hits); promoted recipe and sealed package |
 | 3e | NB-083 final model (NB-082 recipe + one participant), package, upload | completed 2026-11-08: 72 hits vs 82 (within noise), rank metrics identical; packaged, replay passed; upload candidate |
 | 3f | NB-084 double width again (F1=64, D=4, F2=256), then a wide-model seed ensemble or public-data pretraining | NB-084 completed 2026-11-08: 93 hits vs 82, invNR 0.710 vs 0.704; below the promotion bar, width saturated; next a wide-model seed ensemble |
-| 4 | Gifford2022Large pretraining (NB-079P) then NB-084 fine-tuning (NB-079) | step 0 audit passed 2026-11-08 (32/32 electrodes, pixel-identical THINGS images, cell-5 held-out images removed); launchers preflighted; not yet run; commands and rule in `experiments/configs/NB-079.md` |
+| 4 | Gifford2022Large pretraining (NB-079P) then NB-084 fine-tuning (NB-079) | completed 2026-11-09: 98 hits vs 93, invNR 0.717 vs 0.710; below the promotion bar, no gain; not packaged |
 | 5 | a new ATCNet recipe | only revisit with a materially different, predeclared architecture hypothesis; NB-036/037's explicit recipe is rejected at 5.50% Top-5 |
 | 6 | ensemble of retained models | only if component models make different errors and combined inference stays within the one-A100, 80-minute contest limit |
 

@@ -47,6 +47,8 @@ participants are never loaded.
 | NB-083 same recipe, 17 training participants | 0.215% | 72 | 5.30% | 0.7042 | 3,730 |
 | NB-084 wider EEGNet (1.26M params), 90 epochs | 0.278% | 93 | 5.53% | 0.7099 | 3,619 |
 | Ensemble NB-082 + NB-084 (normalized mean) | 0.236% | 79 | 5.21% | 0.7042 | 3,736 |
+| LG-079P Gifford-only network, no Xu2025 training | 0.084% | 28 | 2.05% | 0.5633 | 6,892 |
+| NB-079 NB-084 fine-tuned from Gifford pretraining | 0.293% | 98 | 6.01% | 0.7170 | 3,477 |
 
 The EEGNet signal is real (about 3.5 to 4 times chance, median rank around
 5,100 of 16,740) but far too weak for Top-5 in a large gallery.
