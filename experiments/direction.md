@@ -466,3 +466,5 @@ Update (2026-11-09): NB-079 (NB-084 fine-tuned from Gifford pretraining)
 reached 98 hits and inverse normalized rank 0.717 against NB-084's 93 and
 0.710, below the predeclared promotion bar. It is recorded as no gain and
 not packaged; NB-083 stays the upload candidate.
+Update (2026-11-09): NB-083 scored 0.000457 sealed (rank 63rd), 1.43 times
+the previous 0.00032 and about 41% of the leader's 0.001123.

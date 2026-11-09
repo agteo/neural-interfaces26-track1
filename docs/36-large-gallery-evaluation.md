@@ -144,3 +144,12 @@ budget reaches 82 hits versus 42, inverse normalized rank 0.704 and Top-1%
 strict baseline and sealed-candidate recipe. Expected sealed score about
 0.0006 if the development-to-sealed ratio holds. See
 `experiments/configs/NB-082.md`.
+
+## Sealed result of the wide model (2026-11-09)
+
+`NB-083-seed34-wide-final.zip` scored **0.000457** subject-aggregated Top-5
+(Top-1 0.000106; unaggregated Top-5 0.000335), rank 63rd, up from 0.00032.
+That is 1.43 times the previous upload for a development step of 2.1 times
+(35 to 72 hits), so the large-gallery metric predicts the direction of
+sealed changes but overstates their size.
+
