@@ -164,7 +164,9 @@ sealed changes but overstates their size.
   Fine-tuning NB-084 from it (NB-079) gives 98 hits and 0.7170, below the
   promotion bar.
 
-A final model of the NB-079 recipe (NB-085) is planned as a deliberate
-exception, with an expected sealed score of about 0.0005 to 0.00055. See
+A final model of the NB-079 recipe (NB-085, 17 participants) reached 85
+hits and 0.7126 (within noise of NB-079) and passes its upload rule; it is
+held unpackaged while the recipe is improved. Its validation proxy is flat
+within ±0.003 from epoch 25, so batch-rank epoch selection picks on noise. See
 `experiments/configs/NB-079.md` and `experiments/configs/NB-085.md`.
 

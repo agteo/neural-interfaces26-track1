@@ -476,3 +476,8 @@ about 0.0005 to 0.00055, so it will not close the gap to the leader
 (0.001123). Width, seed averaging and sequential pretraining have each
 given little or nothing beyond NB-082. Training on Xu2025 and Gifford
 together is the main untested idea; it has no run or decision rule yet.
+Update (2026-11-10): NB-085 reached 85 hits and inverse normalized rank
+0.713 (NB-079: 98 and 0.717), within noise, so it passes its upload rule.
+The user chose to keep improving before uploading. The 200-image validation
+proxy is flat within ±0.003 from epoch 25 to 89 in both NB-079 and NB-085,
+so the selected epoch is effectively random on the plateau.

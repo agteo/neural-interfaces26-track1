@@ -69,7 +69,7 @@ participant/image-held-out evaluation before promoting a transfer model.
 | 3e | NB-083 final model (NB-082 recipe + one participant), package, upload | completed 2026-11-08: 72 hits vs 82 (within noise), rank metrics identical; packaged, replay passed; upload candidate |
 | 3f | NB-084 double width again (F1=64, D=4, F2=256), then a wide-model seed ensemble or public-data pretraining | NB-084 completed 2026-11-08: 93 hits vs 82, invNR 0.710 vs 0.704; below the promotion bar, width saturated. NB-082 + NB-084 averaging gave 79 hits (no gain), so the seed ensemble was dropped in favor of public-data pretraining (row 4) |
 | 4 | Gifford2022Large pretraining (NB-079P) then NB-084 fine-tuning (NB-079) | completed 2026-11-09: 98 hits vs 93, invNR 0.717 vs 0.710; below the promotion bar, no gain; not packaged |
-| 4b | NB-085 final model of the NB-079 recipe (17 participants), package, upload | planned 2026-11-09; deliberate exception to NB-079's no-gain result; commands in `experiments/configs/NB-085.md` |
+| 4b | NB-085 final model of the NB-079 recipe (17 participants), package, upload | trained 2026-11-10: 85 hits vs 98, invNR 0.713 vs 0.717 (within noise); passes the upload rule; held unpackaged while the recipe is improved |
 | 5 | a new ATCNet recipe | only revisit with a materially different, predeclared architecture hypothesis; NB-036/037's explicit recipe is rejected at 5.50% Top-5 |
 | 6 | ensemble of retained models | only if component models make different errors and combined inference stays within the one-A100, 80-minute contest limit |
 
