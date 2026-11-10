@@ -56,8 +56,14 @@ class JointParticipantImageHoldout(EventsTransform):
         filepath = out["filepath"]
 
         train = images & subject.isin(split["train_subjects"]) & filepath.isin(split["train_images"])
+        # Optional participant-specific training cells (NB-090 ceiling
+        # diagnostic): these participants train on only the listed images.
+        for cell in split.get("extra_train_cells", []):
+            train |= images & subject.isin(cell["subjects"]) & filepath.isin(cell["images"])
         val = images & subject.isin(split["validation_subjects"]) & filepath.isin(split["validation_images"])
         test = images & subject.isin(split["test_subjects"]) & filepath.isin(split["test_images"])
+        if (train & val).any() or (train & test).any() or (val & test).any():
+            raise RuntimeError("Joint holdout manifest assigns an event to two partitions")
         out.loc[train, "split"] = "train"
         out.loc[val, "split"] = "val"
         out.loc[test, "split"] = "test"

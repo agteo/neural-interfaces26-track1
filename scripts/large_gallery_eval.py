@@ -57,6 +57,7 @@ from run_nb017 import (
     PerWindowChannelNormalize,
     PreStimulusZeroMask,
     SourceSubjectAdversary,
+    time_shift_edge,
 )
 
 
@@ -91,10 +92,16 @@ def build_eval_manifest(base_manifest: dict, source: Path, subjects: list[str] |
     eval_subjects = sorted(subjects or split["validation_subjects"])
     if set(eval_subjects) & set(split["train_subjects"]):
         raise RuntimeError("Refusing to evaluate on a training participant")
+    # The test cell only keeps NeuralBench's test partition non-empty; it is
+    # never loaded.  When reserved test participants are evaluated (LG-091),
+    # they leave it, and if none remain a training participant x the test
+    # images stands in (those events are not training events: test images are
+    # never training images).
+    test_subjects = [s for s in split["test_subjects"] if s not in eval_subjects] or sorted(split["train_subjects"])[:1]
     assignments = {
         "train": images.subject.isin(split["train_subjects"]) & images.filepath.isin(split["train_images"]),
         "val": images.subject.isin(eval_subjects) & images.filepath.isin(all_images),
-        "test": images.subject.isin(split["test_subjects"]) & images.filepath.isin(split["test_images"]),
+        "test": images.subject.isin(test_subjects) & images.filepath.isin(split["test_images"]),
     }
     return {
         "schema_version": 1,
@@ -105,14 +112,14 @@ def build_eval_manifest(base_manifest: dict, source: Path, subjects: list[str] |
         "split": {
             "train_subjects": split["train_subjects"],
             "validation_subjects": eval_subjects,
-            "test_subjects": split["test_subjects"],
+            "test_subjects": test_subjects,
             "train_images": split["train_images"],
             "validation_images": all_images,
             "test_images": split["test_images"],
         },
         "audit": {
             "expected_image_events": {name: int(mask.sum()) for name, mask in assignments.items()},
-            "subjects": {"train": len(split["train_subjects"]), "val": len(eval_subjects), "test": len(split["test_subjects"])},
+            "subjects": {"train": len(split["train_subjects"]), "val": len(eval_subjects), "test": len(test_subjects)},
             "images": {"train": len(split["train_images"]), "val": len(all_images), "test": len(split["test_images"])},
             "overlap": {"participants": 0, "images": "val gallery deliberately contains train and test images"},
         },
@@ -194,7 +201,9 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
         raise ValueError("--channel-order must be native, alphabetical or random:<seed>")
     if permutation is not None:
         print("Channel order presented to the model:", [channels[i] for i in permutation.tolist()], flush=True)
-    if args.per_window_channel_normalize or args.pre_stimulus_mask_samples or permutation is not None or args.common_average_reference:
+    tta_shifts = args.tta_shifts or [0]
+    current_shift = {"samples": 0}
+    if args.per_window_channel_normalize or args.pre_stimulus_mask_samples or permutation is not None or args.common_average_reference or args.tta_shifts:
         normalizer = PerWindowChannelNormalize() if args.per_window_channel_normalize else None
         mask = PreStimulusZeroMask(args.pre_stimulus_mask_samples, args.expected_time_samples) if args.pre_stimulus_mask_samples else None
         original_forward_inputs = module._forward_inputs
@@ -202,6 +211,10 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
         def transformed_forward_inputs(self, batch):
             inputs = original_forward_inputs(batch)
             neuro = inputs[self._input_name]
+            if current_shift["samples"]:
+                # Prediction-time shift averaging: shift the preprocessed window
+                # (edge-replicated) before the stateless normalization and mask.
+                neuro = time_shift_edge(neuro, current_shift["samples"])
             if permutation is not None:
                 # Simulate a cohort whose electrodes arrive in a different order.
                 neuro = neuro[:, permutation.to(neuro.device), :]
@@ -223,6 +236,14 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
     print(f"Evaluating {n_windows} windows from {manifest['split']['validation_subjects']} on {device}", flush=True)
 
     preds = np.empty((n_windows, 1536), dtype=np.float16)
+    shift_preds = None
+    if args.tta_shifts:
+        # One float16 prediction per window per shift, on disk, so any subset of
+        # shifts can be scored later (scripts/lg_compare.py NAME=DIR@s1,s2).
+        shift_preds = np.lib.format.open_memmap(
+            output / "tta-pred-shifts.npy", mode="w+", dtype=np.float16, shape=(len(tta_shifts), n_windows, 1536)
+        )
+        print(f"Prediction-time shifts {tta_shifts}: {len(tta_shifts)} forward passes per batch", flush=True)
     subjects: list[str] = []
     filepaths: list[str] = []
     gallery: dict[str, np.ndarray] = {}
@@ -233,9 +254,18 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
             if args.limit_batches and index >= args.limit_batches:
                 break
             batch = batch.to(device)
-            pred = module.model_forward(batch)
-            if pred.ndim != 2 or pred.shape[1] != 1536:
-                raise RuntimeError(f"Unexpected prediction shape {tuple(pred.shape)}")
+            total = None
+            for shift_row, shift in enumerate(tta_shifts):
+                current_shift["samples"] = shift
+                shifted = module.model_forward(batch)
+                if shifted.ndim != 2 or shifted.shape[1] != 1536:
+                    raise RuntimeError(f"Unexpected prediction shape {tuple(shifted.shape)}")
+                if shift_preds is not None:
+                    shift_preds[shift_row, cursor:cursor + shifted.shape[0]] = shifted.float().cpu().numpy().astype(np.float16)
+                total = shifted.float() if total is None else total + shifted.float()
+            current_shift["samples"] = 0
+            assert total is not None
+            pred = total / len(tta_shifts)
             target = batch.data["target"]
             if target.ndim == 3 and target.shape[1] == 1:
                 target = target.squeeze(1)
@@ -256,6 +286,8 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
                 rate = cursor / max(time.perf_counter() - started, 1e-9)
                 print(f"  batch {index}: {cursor}/{n_windows} windows ({rate:.0f}/s), {len(gallery)} images", flush=True)
     preds = preds[:cursor]
+    if shift_preds is not None:
+        shift_preds.flush()
     gallery_paths = sorted(gallery)
     gallery_matrix = np.stack([gallery[path] for path in gallery_paths]).astype(np.float32)
     path_to_index = {path: index for index, path in enumerate(gallery_paths)}
@@ -289,6 +321,8 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
         "channels_native": channels,
         "channels_presented": channels if permutation is None else [channels[i] for i in permutation.tolist()],
         "common_average_reference": args.common_average_reference,
+        "tta_shifts": args.tta_shifts or None,
+        "tta_policy": None if not args.tta_shifts else "mean of raw predictions over edge-replicated time shifts of each window, before normalization and mask; stateless",
         "evaluated_subjects": manifest["split"]["validation_subjects"],
         "n_windows": int(cursor),
         "n_gallery_images": len(gallery_paths),
@@ -440,6 +474,9 @@ def main() -> None:
                         help="Sensitivity test: present channels in 'native', 'alphabetical' or 'random:<seed>' order")
     parser.add_argument("--common-average-reference", action="store_true",
                         help="Sensitivity test: subtract the across-channel mean per sample before normalization")
+    parser.add_argument("--tta-shifts", type=int, nargs="+",
+                        help="Prediction-time shift averaging: average raw predictions over these sample shifts "
+                             "(e.g. -2 -1 0 1 2); per-shift predictions are kept in tta-pred-shifts.npy")
     parser.add_argument("--limit-batches", type=int, default=0, help="Smoke test: stop after this many batches")
     args = parser.parse_args()
     if args.score_only is not None:

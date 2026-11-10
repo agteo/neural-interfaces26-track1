@@ -494,3 +494,17 @@ NB-079's 99 and 0.718, below both reject thresholds; the selected epoch
 agrees (70, 0.698). Gifford helps as pretraining but hurts as co-training,
 most likely by diluting Xu2025 headset fitting. Rejected; the NB-085
 average stays the held upload candidate.
+Update (2026-11-10, after NB-087):
+
+- **Scale of the gap:** the sealed leader (0.001123) corresponds to roughly
+  190 large-gallery hits (range 130-250; anchors in
+  `experiments/configs/NB-088.md`), about twice our best. Single levers worth
+  5-10 hits cannot close it.
+- **Measurement:** re-scoring saved evaluations shows Top-100 hits
+  (relative noise about 3%) and inverse normalized rank resolve differences
+  Top-5 cannot, and rank models the same way.
+- **The ranking rule** keeps the best of the last five sealed uploads.
+- **Plan:** NB-088 stacks augmentation and DINOv2 soft targets, with NB-089
+  as the soft-only arm. NB-090 measures the within-participant ceiling to
+  decide between transfer work and signal work. LG-091 adds two
+  participants and tests prediction-time shift averaging.

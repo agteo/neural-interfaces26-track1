@@ -147,6 +147,86 @@ class ChannelDropout(nn.Module):
         return neuro * keep.unsqueeze(-1).to(dtype=neuro.dtype)
 
 
+def time_shift_edge(neuro: torch.Tensor, shifts: torch.Tensor | int) -> torch.Tensor:
+    """Shift each window along time by an integer number of samples, edge-replicated.
+
+    A positive shift delays the signal (``out[t] = x[t - s]``); samples shifted
+    in from outside the window repeat the edge value.  ``shifts`` is one int
+    for the whole batch or a ``(batch,)`` integer tensor.  Shape is preserved.
+    """
+    if neuro.ndim != 3:
+        raise ValueError(f"Expected EEG tensor shaped (batch, channels, time), got {tuple(neuro.shape)}")
+    batch, channels, n_times = neuro.shape
+    if isinstance(shifts, int):
+        if shifts == 0:
+            return neuro
+        shifts = torch.full((batch,), shifts, device=neuro.device, dtype=torch.long)
+    time_index = torch.arange(n_times, device=neuro.device)[None, :] - shifts.to(neuro.device)[:, None]
+    time_index = time_index.clamp(0, n_times - 1)
+    return neuro.gather(2, time_index[:, None, :].expand(batch, channels, n_times))
+
+
+class TemporalShiftNoise(nn.Module):
+    """Training-only augmentation: random integer time shift plus scaled Gaussian noise (NB-088).
+
+    Each example gets its own shift drawn uniformly from ``[-max_shift,
+    max_shift]`` samples (edge-replicated), then noise with standard deviation
+    ``noise_std`` times that example's per-channel temporal standard deviation.
+    ``BrainModule`` applies it only in training mode, before the stateless
+    per-window normalization and the leading mask, so validation and inference
+    are unchanged.  No parameters; nothing is checkpointed.
+    """
+
+    def __init__(self, max_shift: int, noise_std: float):
+        super().__init__()
+        if max_shift < 0 or noise_std < 0 or (max_shift == 0 and noise_std == 0):
+            raise ValueError("TemporalShiftNoise needs max_shift >= 0, noise_std >= 0, and one of them positive")
+        self.max_shift = max_shift
+        self.noise_std = noise_std
+
+    def forward(self, neuro: torch.Tensor) -> torch.Tensor:
+        if self.max_shift:
+            shifts = torch.randint(-self.max_shift, self.max_shift + 1, (neuro.shape[0],), device=neuro.device)
+            neuro = time_shift_edge(neuro, shifts)
+        if self.noise_std:
+            scale = neuro.std(dim=-1, keepdim=True, unbiased=False)
+            neuro = neuro + self.noise_std * scale * torch.randn_like(neuro)
+        return neuro
+
+
+class SoftGalleryTargetLoss(nn.Module):
+    """KL from DINOv2 neighbour-soft labels to the prediction's gallery distribution (NB-088/NB-089).
+
+    The gallery is the L2-normalized *training-image* targets, centered by
+    their mean and re-normalized (the raw targets share a large common
+    component: median raw cosine 0.68).  For a window with target ``t`` the
+    soft label is ``softmax(c(t) . C / T)``; at ``T = 0.085`` the image itself
+    keeps about 68% of the mass and the rest spreads over about 20 effective
+    neighbours (calibrated 2026-11-10 on cell-5 training images).  The
+    prediction's distribution is ``softmax(normalize(pred) . C / T)``.  Used as
+    an auxiliary term next to the stock ClipLoss.  Buffers are not checkpointed.
+    """
+
+    def __init__(self, gallery: torch.Tensor, temperature: float):
+        super().__init__()
+        if temperature <= 0:
+            raise ValueError("Soft-target temperature must be positive")
+        unit = F.normalize(gallery.float(), dim=-1)
+        self.register_buffer("mean", unit.mean(dim=0), persistent=False)
+        self.register_buffer("centered", F.normalize(unit - unit.mean(dim=0), dim=-1), persistent=False)
+        self.temperature = temperature
+
+    def soft_labels(self, target: torch.Tensor) -> torch.Tensor:
+        centered_target = F.normalize(F.normalize(target.float(), dim=-1) - self.mean, dim=-1)
+        return F.softmax(centered_target @ self.centered.T / self.temperature, dim=-1)
+
+    def forward(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        with torch.no_grad():
+            labels = self.soft_labels(target)
+        log_p = F.log_softmax(F.normalize(prediction.float(), dim=-1) @ self.centered.T / self.temperature, dim=-1)
+        return F.kl_div(log_p, labels, reduction="batchmean")
+
+
 class MultiPositiveInfoNCELoss(nn.Module):
     """Symmetric InfoNCE that keeps repeated fixed image targets positive.
 
@@ -481,6 +561,14 @@ def main() -> None:
                         help="Multiplier for the teacher/student batch-similarity KL term")
     parser.add_argument("--distill-temperature", type=float, default=0.07,
                         help="Temperature for teacher/student batch-similarity distributions")
+    parser.add_argument("--augment-max-shift", type=int, default=0,
+                        help="Training-only random time shift, uniform in [-N, N] samples (edge-replicated); 0 disables")
+    parser.add_argument("--augment-noise-std", type=float, default=0.0,
+                        help="Training-only Gaussian noise, as a fraction of each example's per-channel std; 0 disables")
+    parser.add_argument("--soft-target-weight", type=float, default=0.0,
+                        help="Weight of the auxiliary DINOv2 neighbour-soft-label KL term (needs --gallery-targets); 0 disables")
+    parser.add_argument("--soft-target-temperature", type=float, default=0.085,
+                        help="Temperature of the soft labels and of the prediction's gallery distribution")
     parser.add_argument("--manifest-reference", type=Path,
                         help="Existing manifest that must exactly match the generated split")
     parser.add_argument("--exclude-validation-manifest", type=Path, action="append", default=[],
@@ -525,6 +613,20 @@ def main() -> None:
             raise FileNotFoundError(f"Source config does not exist: {args.source_config}")
     if not 0.0 <= args.channel_dropout_p < 1.0:
         raise ValueError("--channel-dropout-p must be in [0, 1)")
+    if args.augment_max_shift < 0 or args.augment_noise_std < 0:
+        raise ValueError("--augment-max-shift and --augment-noise-std must be non-negative")
+    augment = bool(args.augment_max_shift or args.augment_noise_std)
+    if augment and args.channel_dropout_p:
+        raise ValueError("Combine time-shift/noise augmentation and channel dropout only in a separately predeclared run")
+    if args.soft_target_weight < 0 or args.soft_target_temperature <= 0:
+        raise ValueError("--soft-target-weight must be non-negative and --soft-target-temperature positive")
+    if args.soft_target_weight and (
+        args.objective != "clip-single-positive" or args.distill_teacher_checkpoint is not None or args.subject_adversary_strength
+    ):
+        raise ValueError("--soft-target-weight is an auxiliary to the stock ClipLoss only; do not combine it with "
+                         "another objective, distillation or the subject adversary")
+    if args.soft_target_weight and args.gallery_targets is None:
+        raise ValueError("--soft-target-weight requires --gallery-targets")
     if args.expected_time_samples < 2:
         raise ValueError("--expected-time-samples must be at least 2")
     if not 0 <= args.pre_stimulus_mask_samples < args.expected_time_samples:
@@ -542,9 +644,9 @@ def main() -> None:
     if args.batch_size is not None and args.batch_size < 1:
         raise ValueError("--batch-size must be positive")
     gallery_data = None
-    if args.objective == "gallery-infonce":
+    if args.objective == "gallery-infonce" or args.soft_target_weight:
         if args.gallery_targets is None:
-            raise ValueError("--objective gallery-infonce requires --gallery-targets")
+            raise ValueError("--objective gallery-infonce and --soft-target-weight require --gallery-targets")
         args.gallery_targets = args.gallery_targets.resolve()
         if not args.gallery_targets.is_file():
             raise FileNotFoundError(f"Gallery targets not found: {args.gallery_targets}")
@@ -957,7 +1059,7 @@ def main() -> None:
             "batch_size_override": args.batch_size,
             "objective": {
                 "name": args.objective,
-                "gallery": None if gallery_data is None else {
+                "gallery": None if args.objective != "gallery-infonce" else {
                     "targets": str(args.gallery_targets),
                     "targets_sha256": _sha256(args.gallery_targets),
                     "n_classes": int(len(gallery_rows)),
@@ -971,6 +1073,19 @@ def main() -> None:
                     if args.objective == "multi-positive-infonce" else "one diagonal pair per stock ClipLoss row"
                 ),
                 "runtime_override": args.objective != "clip-single-positive",
+            },
+            "augmentation": None if not (args.augment_max_shift or args.augment_noise_std) else {
+                "max_shift_samples": args.augment_max_shift,
+                "noise_std_fraction_of_channel_std": args.augment_noise_std,
+                "policy": "training only, per example, before per-window normalization and the leading mask; edge-replicated integer time shift then Gaussian noise",
+            },
+            "soft_target": None if not args.soft_target_weight else {
+                "weight": args.soft_target_weight,
+                "temperature": args.soft_target_temperature,
+                "targets": str(args.gallery_targets),
+                "targets_sha256": _sha256(args.gallery_targets),
+                "n_gallery_images": int(len(gallery_rows)),
+                "policy": "auxiliary KL(soft || prediction) over mean-centered training-image targets, added to the stock ClipLoss; training only; no parameters",
             },
             "distillation": None if args.distill_teacher_checkpoint is None else {
                 "teacher_checkpoint": str(args.distill_teacher_checkpoint),
@@ -1172,6 +1287,48 @@ def main() -> None:
                 probability=args.channel_dropout_p,
                 expected_channels_per_32_channel_example=32 * args.channel_dropout_p,
                 policy="training-only; whole channel constant across window; zero mask",
+            )
+        if args.augment_max_shift or args.augment_noise_std:
+            # Same hook as channel dropout: BrainModule applies it in training
+            # mode only, inside _forward_inputs and so before the stateless
+            # normalization and leading mask installed above.
+            self._brain_module.augmentation = TemporalShiftNoise(args.augment_max_shift, args.augment_noise_std)
+            event(
+                "temporal_shift_noise_augmentation",
+                max_shift_samples=args.augment_max_shift,
+                noise_std_fraction_of_channel_std=args.augment_noise_std,
+                policy="training-only; per-example uniform integer shift (edge-replicated) then scaled Gaussian noise; before normalization and mask",
+            )
+        if args.soft_target_weight:
+            assert gallery_data is not None and gallery_rows is not None
+            soft_loss = SoftGalleryTargetLoss(
+                torch.from_numpy(gallery_data["gallery"][gallery_rows]), args.soft_target_temperature
+            )
+            original_soft_run_step = self._brain_module._run_step
+
+            def soft_target_training_step(module, batch, batch_idx):
+                retrieval_loss, prediction, targets = original_soft_run_step(batch, step_name="train", batch_idx=batch_idx)
+                if soft_loss.centered.device != prediction.device:
+                    soft_loss.to(prediction.device)
+                if targets.ndim == 3 and targets.shape[1] == 1:
+                    targets = targets.squeeze(1)
+                kl = soft_loss(prediction, targets)
+                total = retrieval_loss + args.soft_target_weight * kl
+                module.log("train/soft_target_kl", kl, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=False, batch_size=targets.shape[0])
+                module.log("train/loss_total", total, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=True, batch_size=targets.shape[0])
+                return total
+
+            self._brain_module.training_step = MethodType(soft_target_training_step, self._brain_module)
+            event(
+                "soft_target_auxiliary",
+                weight=args.soft_target_weight,
+                temperature=args.soft_target_temperature,
+                n_gallery_images=int(len(gallery_rows)),
+                gallery_targets=str(args.gallery_targets),
+                gallery_targets_sha256=_sha256(args.gallery_targets),
+                policy="stock ClipLoss + weight x KL(soft DINOv2-neighbour labels || prediction distribution) over mean-centered training-image targets",
             )
         if args.distill_teacher_checkpoint is not None:
             # Keep the teacher out of BrainModule's registered children so its

@@ -129,6 +129,31 @@ Leader on 2026-11-08: 0.001123 (about 10x chance, 3.5x ours; Top-1
 metric must reach roughly 0.30% subject-aggregated Top-5 (about 100 hits
 versus 42) on the 16,740-image gallery.
 
+Revised 2026-11-10 with NB-083's sealed score as a second anchor. Mapping
+the leader through the chance floor (0.000112), NB-078 (35 hits, 0.00032)
+and NB-083 (72 hits, 0.000457) gives about 130 to 250 hits, most likely
+about 190. The 2026-11-08 figure of 100 hits assumed a proportional
+relation that NB-083 did not follow (2.1× development gain, 1.43× sealed).
+Our best, NB-079 averaged, is 99 hits. Details and assumptions:
+`experiments/configs/NB-088.md`.
+
+## Finer metrics and a paired bootstrap (2026-11-10)
+
+`scripts/lg_compare.py` re-scores saved `predictions.npz` files (CPU) with
+Top-1/5/20/100 hit counts, per-participant values and a paired bootstrap over
+shared queries. On the existing cell-5 evaluations:
+
+- **Relative noise:** Top-5 about 10%, Top-20 about 5%, Top-100 about 2.7%.
+- **Paired 95% intervals:** about ±16 hits on a Top-5 difference, ±45 on
+  a Top-100 difference and ±0.0008 on an inverse-normalized-rank
+  difference.
+- **Ranking:** the finer metrics rank models as Top-5 does, and separate
+  pairs Top-5 cannot, for example NB-079 average against NB-084:
+  Top-100 −134, 95% interval −189 to −79.
+
+Candidates are now judged on the paired Top-100 and inverse-normalized-rank
+intervals, with Top-5 required not to fall.
+
 ## Training exposure helps the bulk of the ranking (NB-081, 2026-11-07)
 
 Three passes over the training windows instead of one raise inverse
