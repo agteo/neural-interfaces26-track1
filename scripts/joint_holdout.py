@@ -13,7 +13,32 @@ import json
 from pathlib import Path
 
 import pandas as pd
+from neuralset.base import Step
+from neuralset.events import utils as events_utils
 from neuralset.events.study import EventsTransform
+
+
+class ConcatStudies(Step):
+    """Generator step: run several study pipelines and stack their events (NB-087).
+
+    Each entry is a full sub-pipeline (typically a ``Chain`` of a study source
+    plus its own filters) that caches itself.  Subjects are study-prefixed
+    (``Xu2025Alljoined/3``, ``Gifford2022Large/3``), so they cannot collide.
+    Columns missing from one study are left empty; the split transform that
+    follows rewrites ``split`` for every row.
+    """
+
+    studies: list[Step]
+
+    def _run(self) -> pd.DataFrame:
+        frames = [study.run() for study in self.studies]
+        names = [set(frame["study"].dropna().unique()) for frame in frames]
+        for i, first in enumerate(names):
+            for second in names[i + 1:]:
+                if first & second:
+                    raise RuntimeError(f"ConcatStudies: studies overlap: {first & second}")
+        events = pd.concat(frames, ignore_index=True, sort=False)
+        return events_utils.standardize_events(events, auto_fill=False)
 
 
 class JointParticipantImageHoldout(EventsTransform):

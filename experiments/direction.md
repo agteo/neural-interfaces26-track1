@@ -481,3 +481,9 @@ Update (2026-11-10): NB-085 reached 85 hits and inverse normalized rank
 The user chose to keep improving before uploading. The 200-image validation
 proxy is flat within ±0.003 from epoch 25 to 89 in both NB-079 and NB-085,
 so the selected epoch is effectively random on the plateau.
+Update (2026-11-10): NB-086 averaged the weights of epochs 30-89. NB-079's
+average reached 99 hits and 0.718, no gain over its selected epoch (98 and
+0.717). NB-085's average reached 98 hits against 85 for its selected epoch,
+so averaging removes the selection noise but does not raise the recipe's
+ceiling. The NB-085 average is the recommended upload form of the recipe.
+The remaining untested lever is joint Xu2025 + Gifford training.
