@@ -487,3 +487,10 @@ average reached 99 hits and 0.718, no gain over its selected epoch (98 and
 so averaging removes the selection noise but does not raise the recipe's
 ceiling. The NB-085 average is the recommended upload form of the recipe.
 The remaining untested lever is joint Xu2025 + Gifford training.
+Update (2026-11-10): NB-087 tested it: fine-tuning from NB-079P on Xu2025
+plus the Gifford training cell (26 participants, Xu2025 about 62% of
+windows). Its epoch 30-89 average reached 73 hits and 0.696 against
+NB-079's 99 and 0.718, below both reject thresholds; the selected epoch
+agrees (70, 0.698). Gifford helps as pretraining but hurts as co-training,
+most likely by diluting Xu2025 headset fitting. Rejected; the NB-085
+average stays the held upload candidate.

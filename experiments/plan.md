@@ -71,7 +71,7 @@ participant/image-held-out evaluation before promoting a transfer model.
 | 4 | Gifford2022Large pretraining (NB-079P) then NB-084 fine-tuning (NB-079) | completed 2026-11-09: 98 hits vs 93, invNR 0.717 vs 0.710; below the promotion bar, no gain; not packaged |
 | 4b | NB-085 final model of the NB-079 recipe (17 participants), package, upload | trained 2026-11-10: 85 hits vs 98, invNR 0.713 vs 0.717 (within noise); passes the upload rule; held unpackaged while the recipe is improved |
 | 4c | NB-086 uniform weight average of epochs 30–89 (no training), NB-079 and NB-085 | completed 2026-11-10: NB-079 average 99 hits / 0.718 (no gain vs 98 / 0.717); NB-085 average 98 hits vs selected 85, so averaging removes the epoch-selection lottery; recommended upload form of the recipe |
-| 4d | NB-087 fine-tune on Xu2025 + Gifford mixed (26 participants) from NB-079P, judged as its epoch 30–89 average | planned 2026-11-10; prep and preflight done; promote at about 119 hits or invNR 0.728 vs LG-086A; commands in `experiments/configs/NB-087.md` |
+| 4d | NB-087 fine-tune on Xu2025 + Gifford mixed (26 participants) from NB-079P, judged as its epoch 30–89 average | completed 2026-11-10: average 73 hits / 0.696 vs LG-086A 99 / 0.718; below both reject thresholds; rejected. Gifford helps as pretraining, hurts as co-training; NB-088 not trained |
 | 5 | a new ATCNet recipe | only revisit with a materially different, predeclared architecture hypothesis; NB-036/037's explicit recipe is rejected at 5.50% Top-5 |
 | 6 | ensemble of retained models | only if component models make different errors and combined inference stays within the one-A100, 80-minute contest limit |
 
