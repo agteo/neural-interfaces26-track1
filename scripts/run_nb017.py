@@ -194,6 +194,74 @@ class TemporalShiftNoise(nn.Module):
         return neuro
 
 
+class RepetitionAveragingDataset(torch.utils.data.Dataset):
+    """Training-only repetition averaging (NB-092).
+
+    Wraps a neuralset ``SegmentDataset``. Item *i* keeps its own segment and
+    target. With probability ``average_prob`` its EEG is replaced by the mean of
+    k windows of the same (participant, image): item *i* plus k-1 siblings drawn
+    without replacement, k uniform over 2..min(max_repeats, group size). Each
+    window is temporally standardized per channel first, so every repeat
+    carries equal weight. The model's own per-window normalization and leading
+    mask still run afterwards, exactly as for single trials. Validation and
+    inference never see this wrapper.
+    """
+
+    def __init__(self, base, key: str, average_prob: float, max_repeats: int, seed: int):
+        if not 0.0 < average_prob <= 1.0:
+            raise ValueError("average_prob must be in (0, 1]")
+        if max_repeats < 2:
+            raise ValueError("max_repeats must be at least 2")
+        self.base = base
+        self.key = key
+        self.average_prob = average_prob
+        self.max_repeats = max_repeats
+        self.generator = torch.Generator().manual_seed(seed)
+        self.normalize = PerWindowChannelNormalize()
+        groups: dict[tuple[str, str], list[int]] = {}
+        for index, segment in enumerate(base.segments):
+            trigger = segment.trigger
+            groups.setdefault((str(trigger.extra["subject"]), str(trigger.filepath)), []).append(index)
+        self.group_of: list[list[int]] = [[] for _ in range(len(base.segments))]
+        for members in groups.values():
+            for index in members:
+                self.group_of[index] = members
+        sizes = np.bincount([len(m) for m in groups.values()])
+        self.group_size_counts = {int(size): int(count) for size, count in enumerate(sizes) if count}
+        self.loads = 0
+        self.items = 0
+        self.averaged = 0
+
+    def __len__(self) -> int:
+        return len(self.base)
+
+    def collate_fn(self, batches):
+        return self.base.collate_fn(batches)
+
+    def __getitem__(self, index: int):
+        item = self.base[index]
+        self.items += 1
+        self.loads += 1
+        members = self.group_of[index]
+        upper = min(self.max_repeats, len(members))
+        if upper < 2 or torch.rand((), generator=self.generator).item() >= self.average_prob:
+            return item
+        k = int(torch.randint(2, upper + 1, (), generator=self.generator).item())
+        others = [m for m in members if m != index]
+        order = torch.randperm(len(others), generator=self.generator)[: k - 1].tolist()
+        if self.key not in item.data:
+            raise KeyError(f"EEG key {self.key!r} not in item data {sorted(item.data)}")
+        windows = [item.data[self.key].float()]
+        for position in order:
+            sibling = self.base[others[position]]
+            windows.append(sibling.data[self.key].float())
+        self.loads += len(order)
+        self.averaged += 1
+        stacked = torch.cat([self.normalize(w) for w in windows], dim=0)
+        item.data[self.key] = stacked.mean(dim=0, keepdim=True).to(item.data[self.key].dtype)
+        return item
+
+
 class SoftGalleryTargetLoss(nn.Module):
     """KL from DINOv2 neighbour-soft labels to the prediction's gallery distribution (NB-088/NB-089).
 
@@ -569,6 +637,10 @@ def main() -> None:
                         help="Weight of the auxiliary DINOv2 neighbour-soft-label KL term (needs --gallery-targets); 0 disables")
     parser.add_argument("--soft-target-temperature", type=float, default=0.085,
                         help="Temperature of the soft labels and of the prediction's gallery distribution")
+    parser.add_argument("--repeat-average-prob", type=float, default=0.0,
+                        help="NB-092: probability that a training example is the mean of k>=2 repeats of its (participant, image); 0 disables")
+    parser.add_argument("--repeat-average-max", type=int, default=8,
+                        help="NB-092: largest k for repetition averaging (capped by the group size)")
     parser.add_argument("--manifest-reference", type=Path,
                         help="Existing manifest that must exactly match the generated split")
     parser.add_argument("--exclude-validation-manifest", type=Path, action="append", default=[],
@@ -627,6 +699,10 @@ def main() -> None:
                          "another objective, distillation or the subject adversary")
     if args.soft_target_weight and args.gallery_targets is None:
         raise ValueError("--soft-target-weight requires --gallery-targets")
+    if not 0.0 <= args.repeat_average_prob <= 1.0 or args.repeat_average_max < 2:
+        raise ValueError("--repeat-average-prob must be in [0, 1] and --repeat-average-max at least 2")
+    if args.repeat_average_prob and (augment or args.channel_dropout_p or args.soft_target_weight):
+        raise ValueError("Combine repetition averaging with augmentation, channel dropout or soft targets only in a separately predeclared run")
     if args.expected_time_samples < 2:
         raise ValueError("--expected-time-samples must be at least 2")
     if not 0 <= args.pre_stimulus_mask_samples < args.expected_time_samples:
@@ -1079,6 +1155,11 @@ def main() -> None:
                 "noise_std_fraction_of_channel_std": args.augment_noise_std,
                 "policy": "training only, per example, before per-window normalization and the leading mask; edge-replicated integer time shift then Gaussian noise",
             },
+            "repetition_averaging": None if not args.repeat_average_prob else {
+                "average_prob": args.repeat_average_prob,
+                "max_repeats": args.repeat_average_max,
+                "policy": "training only; with this probability an example's EEG is the mean of k (uniform 2..min(max, group size)) per-window-standardized repeats of the same (participant, image), itself included; model normalization and mask run afterwards",
+            },
             "soft_target": None if not args.soft_target_weight else {
                 "weight": args.soft_target_weight,
                 "temperature": args.soft_target_temperature,
@@ -1493,6 +1574,30 @@ def main() -> None:
                 checkpoint=str(args.resume),
                 checkpoint_epoch=resume_state["epoch"],
                 checkpoint_step=resume_state["global_step"],
+            )
+        if args.repeat_average_prob:
+            if train_loader.num_workers:
+                raise RuntimeError("Repetition averaging assumes num_workers=0 (one generator in the main process)")
+            base_dataset = train_loader.dataset
+            averaging = RepetitionAveragingDataset(
+                base_dataset, "neuro", args.repeat_average_prob,
+                args.repeat_average_max, seed=args.data_seed + 92,
+            )
+            # Reuse the original sampler (and its generator) so the order of
+            # anchor windows is exactly the baseline's.
+            train_loader = torch.utils.data.DataLoader(
+                averaging, batch_size=train_loader.batch_size, sampler=train_loader.sampler,
+                collate_fn=averaging.collate_fn, num_workers=0, drop_last=train_loader.drop_last,
+                pin_memory=train_loader.pin_memory,
+            )
+            event(
+                "repetition_averaging",
+                average_prob=args.repeat_average_prob,
+                max_repeats=args.repeat_average_max,
+                eeg_key="neuro",
+                n_train_windows=len(averaging),
+                group_size_counts=averaging.group_size_counts,
+                seed=args.data_seed + 92,
             )
         result = trainer.fit(
             model=self._brain_module,

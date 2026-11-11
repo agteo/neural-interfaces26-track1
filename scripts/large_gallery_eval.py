@@ -203,7 +203,33 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
         print("Channel order presented to the model:", [channels[i] for i in permutation.tolist()], flush=True)
     tta_shifts = args.tta_shifts or [0]
     current_shift = {"samples": 0}
-    if args.per_window_channel_normalize or args.pre_stimulus_mask_samples or permutation is not None or args.common_average_reference or args.tta_shifts:
+    repeat_sums = repeat_counts = None
+    group_id: dict[tuple[str, str], int] = {}
+
+    def group_key(segment) -> tuple[str, str]:
+        return str(segment.trigger.extra["subject"]), str(segment.trigger.filepath)
+
+    if args.input_average_repeats:
+        if not args.per_window_channel_normalize or args.tta_shifts or permutation is not None or args.common_average_reference:
+            raise SystemExit("--input-average-repeats needs --per-window-channel-normalize and no shifts, permutation or CAR")
+        for segment in loaders["val"].dataset.segments:
+            group_id.setdefault(group_key(segment), len(group_id))
+        standardize = PerWindowChannelNormalize()
+        print(f"D1 pass 1: summing standardized repeats into {len(group_id)} groups", flush=True)
+        for index, batch in enumerate(loaders["val"]):
+            if args.limit_batches and index >= args.limit_batches:
+                break
+            neuro = standardize(batch.data["neuro"].float())
+            if repeat_sums is None:
+                repeat_sums = torch.zeros((len(group_id), *neuro.shape[1:]), dtype=torch.float32)
+                repeat_counts = torch.zeros(len(group_id), dtype=torch.float32)
+            rows = torch.tensor([group_id[group_key(segment)] for segment in batch.segments])
+            repeat_sums.index_add_(0, rows, neuro)
+            repeat_counts.index_add_(0, rows, torch.ones(len(rows)))
+        assert repeat_counts is not None
+        repeat_counts.clamp_(min=1)
+        print(f"D1 pass 1 done: mean {float(repeat_counts.mean()):.2f} repeats per group", flush=True)
+    if args.input_average_repeats or args.per_window_channel_normalize or args.pre_stimulus_mask_samples or permutation is not None or args.common_average_reference or args.tta_shifts:
         normalizer = PerWindowChannelNormalize() if args.per_window_channel_normalize else None
         mask = PreStimulusZeroMask(args.pre_stimulus_mask_samples, args.expected_time_samples) if args.pre_stimulus_mask_samples else None
         original_forward_inputs = module._forward_inputs
@@ -211,6 +237,10 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
         def transformed_forward_inputs(self, batch):
             inputs = original_forward_inputs(batch)
             neuro = inputs[self._input_name]
+            if repeat_sums is not None:
+                # D1: replace each window by its group's mean of standardized repeats.
+                rows = torch.tensor([group_id[group_key(segment)] for segment in batch.segments])
+                neuro = (repeat_sums[rows] / repeat_counts[rows, None, None]).to(neuro.device, neuro.dtype)
             if current_shift["samples"]:
                 # Prediction-time shift averaging: shift the preprocessed window
                 # (edge-replicated) before the stateless normalization and mask.
@@ -322,6 +352,7 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
         "channels_presented": channels if permutation is None else [channels[i] for i in permutation.tolist()],
         "common_average_reference": args.common_average_reference,
         "tta_shifts": args.tta_shifts or None,
+        "input_average_repeats": bool(args.input_average_repeats),
         "tta_policy": None if not args.tta_shifts else "mean of raw predictions over edge-replicated time shifts of each window, before normalization and mask; stateless",
         "evaluated_subjects": manifest["split"]["validation_subjects"],
         "n_windows": int(cursor),
@@ -477,6 +508,9 @@ def main() -> None:
     parser.add_argument("--tta-shifts", type=int, nargs="+",
                         help="Prediction-time shift averaging: average raw predictions over these sample shifts "
                              "(e.g. -2 -1 0 1 2); per-shift predictions are kept in tta-pred-shifts.npy")
+    parser.add_argument("--input-average-repeats", action="store_true",
+                        help="Diagnostic D1 (NB-092): feed every window the mean of its (participant, image)'s "
+                             "per-window-standardized repeats instead of its own trial; two passes over the data")
     parser.add_argument("--limit-batches", type=int, default=0, help="Smoke test: stop after this many batches")
     args = parser.parse_args()
     if args.score_only is not None:
