@@ -508,3 +508,20 @@ Update (2026-11-10, after NB-087):
   as the soft-only arm. NB-090 measures the within-participant ceiling to
   decide between transfer work and signal work. LG-091 adds two
   participants and tests prediction-time shift averaging.
+
+Update (2026-11-11/12, NB-088 to NB-093):
+
+- **Stacked soft targets and augmentation (NB-088):** rejected. Top-100 −132
+  and invNR −0.0043 against the NB-079 average on four participants.
+- **Ceiling (NB-090):** with the evaluated participants' own data on other
+  images, Top-100 is only ×1.07. The problem is **signal-limited**, so work
+  on more participants or invariance is dropped
+  (`experiments/configs/NB-088.md`).
+- **Learning rate (NB-093):** max rate 3e-4 instead of 1e-4 clears the bar:
+  Top-100 +93 [+27, +158], invNR +0.0013, Top-5 233 vs 214. It is the new
+  baseline recipe.
+- **Input averaging (D1):** feeding a single-trial model the averaged
+  repeats is much worse than averaging its outputs.
+- **Next:** NB-092 (repetition-averaging training on top of NB-093), then a
+  higher learning rate (NB-095). Plan and rules are in
+  `experiments/configs/NB-092.md`.

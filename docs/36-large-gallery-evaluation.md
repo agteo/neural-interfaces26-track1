@@ -195,3 +195,16 @@ held unpackaged while the recipe is improved. Its validation proxy is flat
 within ±0.003 from epoch 25, so batch-rank epoch selection picks on noise. See
 `experiments/configs/NB-079.md` and `experiments/configs/NB-085.md`.
 
+
+## Learning rate and the ceiling (2026-11-12)
+
+- **NB-090 ceiling:** adding the evaluated participants' own data on other
+  images raises Top-100 by only 7%, so the limit is signal per trial, not
+  transfer across people.
+- **NB-093:** max learning rate 3e-4, up from 1e-4, is the first change since
+  NB-079 to clear the bar. On four participants Top-5 rises from 214 to 233,
+  Top-100 from 2876 to 2969 [+27, +158], and invNR from 0.7193 to 0.7206.
+- **D1:** averaging repeats at the input is much worse than averaging
+  predictions (Top-100 2489 vs 2876).
+
+See `experiments/configs/NB-092.md`.
