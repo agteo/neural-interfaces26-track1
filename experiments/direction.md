@@ -525,3 +525,12 @@ Update (2026-11-11/12, NB-088 to NB-093):
 - **Next:** NB-092 (repetition-averaging training on top of NB-093), then a
   higher learning rate (NB-095). Plan and rules are in
   `experiments/configs/NB-092.md`.
+
+Update (2026-11-12, NB-092):
+
+- **Repetition averaging (NB-092, on NB-093's rate):** Top-100 +90
+  [+11, +169] and Top-5 +14 against LG-093, but invNR +0.0006
+  [−0.0001, +0.0012] includes zero, and three of four participants lose a
+  little invNR. Provisional gain, kept in the recipe.
+- **Next:** NB-095, max learning rate 6e-4 on top of NB-092
+  (`scripts/run_nb095.py`), judged against LG-093.
