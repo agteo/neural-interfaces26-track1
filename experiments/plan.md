@@ -75,6 +75,7 @@ participant/image-held-out evaluation before promoting a transfer model.
 | 4e | LG-091 four-participant evaluations with prediction-time shift averaging; NB-088 augmentation + DINOv2 soft targets (stack); NB-089 soft targets only; NB-090 within-participant ceiling diagnostic | planned 2026-11-10; code CPU-preflighted; judged on paired Top-100 / invNR bootstrap intervals; rules and commands in `experiments/configs/NB-088.md` |
 | 4f | NB-088 rejected; NB-090 signal-limited (×1.07); NB-093 (max lr 3e-4) clears the bar, new baseline; D1 input averaging negative; next NB-092 repetition averaging on NB-093, then NB-095 (lr 6e-4) | 2026-11-12; rules and commands in `experiments/configs/NB-092.md` |
 | 4g | NB-092 repetition averaging on NB-093: Top-100 +90 [+11, +169], invNR interval includes zero; provisional gain. NB-095 (lr 6e-4 on NB-092) prepared | 2026-11-12; `experiments/configs/NB-092.md` |
+| 4h | NB-095 (lr 6e-4 on NB-092): no gain vs NB-093, tie with NB-092; rate settles at 3e-4, NB-092 best recipe. NB-094 revised onto NB-092 (batch 256, 6e-4), prepared | 2026-11-13; `experiments/configs/NB-092.md` |
 | 5 | a new ATCNet recipe | only revisit with a materially different, predeclared architecture hypothesis; NB-036/037's explicit recipe is rejected at 5.50% Top-5 |
 | 6 | ensemble of retained models | only if component models make different errors and combined inference stays within the one-A100, 80-minute contest limit |
 

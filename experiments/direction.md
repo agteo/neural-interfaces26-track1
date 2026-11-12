@@ -534,3 +534,13 @@ Update (2026-11-12, NB-092):
   little invNR. Provisional gain, kept in the recipe.
 - **Next:** NB-095, max learning rate 6e-4 on top of NB-092
   (`scripts/run_nb095.py`), judged against LG-093.
+
+Update (2026-11-13, NB-095):
+
+- **Learning rate 6e-4 (NB-095, on NB-092):** no gain against LG-093
+  (Top-100 +67 [−15, +148], invNR +0.0002 [−0.0005, +0.0009]) and a tie
+  with LG-092 (invNR −0.0004 [−0.0008, −0.0001]). The rate settles at
+  **3e-4**; **NB-092 is the best recipe**.
+- **Next:** NB-094, batch 256 with 6e-4 (sqrt-scaled) on NB-092's recipe,
+  judged against LG-092. Then the 19-participant final model of the best
+  recipe by 11-16, package and replay test.
