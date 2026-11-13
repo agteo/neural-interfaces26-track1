@@ -544,3 +544,14 @@ Update (2026-11-13, NB-095):
 - **Next:** NB-094, batch 256 with 6e-4 (sqrt-scaled) on NB-092's recipe,
   judged against LG-092. Then the 19-participant final model of the best
   recipe by 11-16, package and replay test.
+
+Update (2026-11-13, NB-094 and ENS-001):
+
+- **Batch 256 (NB-094, on NB-092):** ties NB-092 (Top-100 +54 [−13, +121],
+  invNR −0.0000); about 20% faster, so it is the base for later runs.
+- **Prediction ensembles (ENS-001):** up to +0.0023 invNR but no Top-k gain;
+  not adopted. Ensembling smooths overall rank, not the top of the ranking.
+- **No rush to the final model** (the user's call). **Next:** NB-096,
+  repetition-averaging probability 0.8 on NB-094's recipe, judged against
+  LG-094. If it fails, the input window and sampling rate (250 Hz, 0–1 s)
+  is the remaining larger lever.
