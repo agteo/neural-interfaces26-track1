@@ -555,3 +555,13 @@ Update (2026-11-13, NB-094 and ENS-001):
   repetition-averaging probability 0.8 on NB-094's recipe, judged against
   LG-094. If it fails, the input window and sampling rate (250 Hz, 0–1 s)
   is the remaining larger lever.
+
+Update (2026-11-13, NB-096):
+
+- **Averaging probability 0.8 (NB-096, on NB-094):** worse overall
+  (invNR −0.0021 [−0.0025, −0.0017], every Top-k lower). Too few single
+  trials; p stays 0.5.
+- **Position:** best recipe is NB-092 / NB-094 (equivalent). Learning rate,
+  batch size, averaging probability and ensembles are settled; recipe-level
+  tuning is exhausted. The user will try a different approach next; the
+  final model is not being rushed.

@@ -77,6 +77,7 @@ participant/image-held-out evaluation before promoting a transfer model.
 | 4g | NB-092 repetition averaging on NB-093: Top-100 +90 [+11, +169], invNR interval includes zero; provisional gain. NB-095 (lr 6e-4 on NB-092) prepared | 2026-11-12; `experiments/configs/NB-092.md` |
 | 4h | NB-095 (lr 6e-4 on NB-092): no gain vs NB-093, tie with NB-092; rate settles at 3e-4, NB-092 best recipe. NB-094 revised onto NB-092 (batch 256, 6e-4), prepared | 2026-11-13; `experiments/configs/NB-092.md` |
 | 4i | NB-094 (batch 256, lr 6e-4, on NB-092): tie, faster. ENS-001 prediction ensembles: invNR up, Top-k not; not adopted. NB-096 (averaging probability 0.8 on NB-094) prepared | 2026-11-13; `experiments/configs/NB-092.md` |
+| 4j | NB-096 (averaging probability 0.8): worse overall, p stays 0.5. Recipe-level tuning exhausted; a different approach is next (to be planned) | 2026-11-13; `experiments/configs/NB-092.md` |
 | 5 | a new ATCNet recipe | only revisit with a materially different, predeclared architecture hypothesis; NB-036/037's explicit recipe is rejected at 5.50% Top-5 |
 | 6 | ensemble of retained models | only if component models make different errors and combined inference stays within the one-A100, 80-minute contest limit |
 
