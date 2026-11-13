@@ -208,3 +208,12 @@ within ±0.003 from epoch 25, so batch-rank epoch selection picks on noise. See
   predictions (Top-100 2489 vs 2876).
 
 See `experiments/configs/NB-092.md`.
+
+## Correction: most queries are training images (2026-11-13)
+
+This metric queries unseen participants on every image they viewed, and
+16,340 of the 16,740 are images the model trained on through other
+participants. The sealed set has new images. Split by image, several gains
+recorded above and in `experiments/configs/NB-092.md` exist only on the
+training images. Use `scripts/lg_heldout.py` (set `test_held_4rep`) for
+decisions; see `docs/37-held-out-image-audit-and-next-directions.md`.

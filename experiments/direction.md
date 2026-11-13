@@ -565,3 +565,59 @@ Update (2026-11-13, NB-096):
   batch size, averaging probability and ensembles are settled; recipe-level
   tuning is exhausted. The user will try a different approach next; the
   final model is not being rushed.
+
+Update (2026-11-13, HO-001 held-out-image audit):
+
+- **Finding:** the large-gallery metric queries 16,340 training images and
+  400 held-out ones. On the 200 held-out test images (4-repeat groups, four
+  participants), nothing since NB-079 improved retrieval: learning rate
+  3e-4 ties (Top-100 +9 [−34, +52]), repetition averaging lowers invNR
+  (−0.0054 [−0.0091, −0.0017]), and NB-094 against the NB-079 average is
+  Top-100 +13 [−56, +81], invNR −0.0049. Gifford pretraining is real there
+  (Top-100 +85 [+40, +131]). The recent gains were image memorization.
+- **Metric:** decisions now use `scripts/lg_heldout.py`, set
+  `test_held_4rep`, paired with images resampled. It resolves about ±10% at
+  Top-100.
+- **Recipe:** the base returns to **NB-079**. The NB-085 average stays the
+  upload candidate; no final model of NB-092/NB-094.
+- **NB-090's "signal-limited" reading** was made on the old metric with the
+  same encoder, so it is not evidence that the EEG holds no more.
+- **Next, in order:** NB-097 (EEGNet with 15 time bins instead of 3 at the
+  final layer; launcher written, not smoke-tested), HO-002 (held-out score
+  along NB-079's training, no training needed), D2 (raw-EEG ridge
+  reference), a regression term in the loss, another encoder family, more
+  distinct images for pretraining.
+- **Where to read:** `docs/37-held-out-image-audit-and-next-directions.md`
+  for the reasoning, `experiments/configs/NB-097.md` for rules and commands.
+
+Update (2026-11-13, NB-097 finer time bins):
+
+- **Result:** rejected. NB-097 (EEGNet `pool2_kernel_size=2`, 15 bins of
+  67 ms at the final layer, random initialization) against NB-084 on
+  `test_held_4rep`: selected epoch Top-100 −2 [−108, +92], invNR −0.0083
+  [−0.0135, −0.0026]; epoch 30–89 average Top-100 +12 [−79, +100], invNR
+  −0.0035. Seen-image invNR is lower too. Time resolution at the final
+  layer is not the limit; NB-098 is dropped.
+- **Next:** HO-002 (held-out score along NB-079's epochs, no training),
+  then D2 (raw-EEG ridge reference).
+
+Update (2026-11-14, HO-002 held-out retrieval along training):
+
+- **Result:** no early peak. On `test_held_4rep`, NB-079 at epochs 10, 20
+  and 30 is about 100 Top-100 hits below its epoch 30–89 average; epochs
+  60 and 90 tie with it (epoch 90 Top-100 +9 [−10, +27], invNR +0.0008).
+  Held-out retrieval rises with training just as training-image retrieval
+  does, so the schedule and averaging window stay.
+- **Next:** D2 (raw-EEG ridge reference).
+
+Update (2026-11-14, D2 raw-EEG ridge reference):
+
+- **Result:** a closed-form ridge from the normalized, masked window
+  (3,072 values) to the target, fitted on all 1.06M training windows, is at
+  the no-EEG floor: held-out Top-5 0, Top-20 1, invNR 0.588 against 0.578
+  for a constant mean-target predictor. The network (NB-084 invNR 0.732)
+  adds far more than a linear read-out, so the encoder remains a lever.
+- **Metric caveat:** the 200 held-out test images lie near the mean target
+  (constant-predictor invNR 0.578, about 240 Top-100 hits), so `test_held`
+  "× chance" figures overstate and its Top-100 moves in clumps of about 80.
+  Paired comparisons stand; weight invNR over Top-100.

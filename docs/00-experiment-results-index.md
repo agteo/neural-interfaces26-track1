@@ -1,5 +1,10 @@
 # Experiment results index
 
+> **Start here (2026-11-13):** [37 — Held-out-image audit and next directions](37-held-out-image-audit-and-next-directions.md)
+> explains why large-gallery scores from NB-092 to NB-096 overstate progress, which metric to use now
+> (`scripts/lg_heldout.py`), and the ordered list of next experiments. Runs and commands:
+> `experiments/configs/NB-097.md`.
+
 This page is the portable entry point for experiment status and findings. It
 is intended for machines that have the Git repository but not the external
 datasets, NeuralBench caches, checkpoints, or raw job files.
@@ -72,6 +77,10 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | NB-094 | Xu2025Alljoined, from NB-079P | 34 | completed | average Top-5 257 / Top-100 3113 hits (four participants); invNR 0.7211 | batch 256 + lr 6e-4 on NB-092: tie (Top-100 +54 [−13, +121], invNR −0.0000); about 20% faster | [NB-092 record](../experiments/configs/NB-092.md) |
 | ENS-001 | saved evaluations of NB-092 to NB-095 | — | completed | best invNR 0.7234 (four-model ensemble); Top-100 no higher than NB-094 | prediction ensembles raise overall rank, not Top-k; not adopted | [NB-092 record](../experiments/configs/NB-092.md) |
 | NB-096 | Xu2025Alljoined, from NB-079P | 34 | completed | average Top-5 245 / Top-100 3088 hits (four participants); invNR 0.7190 | averaging probability 0.8 on NB-094: worse overall (invNR −0.0021 [−0.0025, −0.0017]); p stays 0.5 | [NB-092 record](../experiments/configs/NB-092.md) |
+| HO-001 | twelve saved large-gallery evaluations, held-out images only | — | completed | held-out 4-repeat Top-100: NB-084 476, NB-079 average 561, NB-094 574 (chance 96); invNR 0.7320 / 0.7433 / 0.7385 | since NB-079 no change helps on images the model never saw; lr 3e-4 ties, repetition averaging slightly worse; base recipe returns to NB-079; held-out metric replaces the pooled one | [Held-out-image audit](37-held-out-image-audit-and-next-directions.md) |
+| NB-097 | Xu2025Alljoined, random initialization | 34 | completed | held-out 4-repeat Top-100: selected 474, average 488 (NB-084 476); invNR 0.7237 / 0.7285 (NB-084 0.7320) | 15 time bins instead of 3 at the final layer: rejected (selected invNR −0.0083 [−0.0135, −0.0026]); NB-098 dropped | [NB-097 record](../experiments/configs/NB-097.md) |
+| HO-002 | NB-079 candidates at epochs 10–90, held-out images only | — | completed | held-out 4-repeat Top-100: 460 / 447 / 448 / 544 / 540 / 570 at epochs 10 / 20 / 30 / 45 / 60 / 90 (average 561) | no early peak; held-out rises with training; schedule and 30–89 average stay | [NB-097 record](../experiments/configs/NB-097.md) |
+| D2 | raw-EEG ridge, no network, held-out images | — | completed | held-out 4-repeat Top-5 0 / Top-100 272, invNR 0.588; constant predictor with no EEG 0.578 (NB-084 0.732) | linear read-out at the no-EEG floor, network adds a lot; held-out test images sit near the mean target, so prefer invNR over Top-100 | [NB-097 record](../experiments/configs/NB-097.md) |
 | Sealed | hidden 2026 Alljoined cohort | — | — | NB-078 native order 0.000112; with channel names 0.00032; leader 0.001123 | electrode order explained the first score | [Large-gallery evaluation](36-large-gallery-evaluation.md) |
 
 Current state (2026-11-10): the best sealed score is NB-083 at 0.000457 (Top-5 subject-aggregated, rank 63rd at upload). The best large-gallery development result is NB-079 at 98 hits, inverse normalized rank 0.717. NB-085, its 17-participant final model, reached 85 hits (within noise) and passes the upload rule; its epoch 30-89 weight average (NB-086) reaches 98 hits and is the recommended upload form, held while the recipe is improved. NB-087, keeping Gifford in the mix during fine-tuning, fell to 73 hits and was rejected. Sealed uploads are listed in `experiments/ledger.csv` (`SEALED-*` rows).
@@ -200,6 +209,8 @@ Use these repository files at different levels of detail:
 - `docs/35-teacher-student-distillation-decision.md`: the agreed post-NB-057
   strict-branch distillation decision and why decoder RL is not the current
   training strategy; and
+- `docs/37-held-out-image-audit-and-next-directions.md`: the 2026-11-13
+  handover: held-out-image audit, decision metric and next directions; and
 - `experiments/direction.md`: current strategy and next experiment; and
 - `experiments/plan.md`: ordered execution plan.
 
