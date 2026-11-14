@@ -621,3 +621,11 @@ Update (2026-11-14, D2 raw-EEG ridge reference):
   (constant-predictor invNR 0.578, about 240 Top-100 hits), so `test_held`
   "× chance" figures overstate and its Top-100 moves in clumps of about 80.
   Paired comparisons stand; weight invNR over Top-100.
+
+Update (2026-11-14, NB-100 dropout 0.5):
+
+- **Result:** rejected. Against the NB-079 average on `test_held_4rep`:
+  Top-100 −18 [−48, +13], invNR −0.0035 [−0.0054, −0.0016], Top-5 equal.
+  Seen-image Top-100 fell by 118, so dropout did cut memorization, but
+  held-out retrieval fell with it. Regularizing the network harder is not
+  the lever; dropout stays 0.25.
