@@ -4,6 +4,8 @@
 > explains why large-gallery scores from NB-092 to NB-096 overstate progress, which metric to use now
 > (`scripts/lg_heldout.py`), and the ordered list of next experiments. Runs and commands:
 > `experiments/configs/NB-097.md`.
+> Next run (prepared 2026-11-14, not run): NB-101, THINGS-EEG1 pretraining —
+> `experiments/configs/NB-101.md`.
 
 This page is the portable entry point for experiment status and findings. It
 is intended for machines that have the Git repository but not the external

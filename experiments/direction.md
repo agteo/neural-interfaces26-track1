@@ -629,3 +629,15 @@ Update (2026-11-14, NB-100 dropout 0.5):
   Seen-image Top-100 fell by 118, so dropout did cut memorization, but
   held-out retrieval fell with it. Regularizing the network harder is not
   the lever; dropout stays 0.25.
+
+Update (2026-11-14, next direction: more distinct images, NB-101):
+
+- Every change since NB-079 except Gifford pretraining failed on new images,
+  and D2 shows the network does the work. Next bet: pretraining on more
+  distinct images. NB-101 adds THINGS-EEG1 (50 participants, 22,248 THINGS
+  images) to Gifford in stage A (NB-101P), then the NB-079 recipe on top.
+- Leakage: THINGS-EEG2 test concepts removed entirely; cell-5 validation
+  images removed. A gate stops the run if fewer than 3,000 images are new.
+- Files written, nothing run: `scripts/prepare_nb101.py`,
+  `scripts/things1_study.py`, `scripts/run_nb101p.py`, `scripts/run_nb101.py`.
+  Rules and commands: `experiments/configs/NB-101.md`.

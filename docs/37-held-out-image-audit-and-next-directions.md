@@ -221,6 +221,11 @@ Each is one change against a named baseline, judged by the rule in
 
 ### 6. More distinct images for pretraining
 
+> **2026-11-14:** chosen as the next direction after NB-097 and NB-100 were
+> rejected. Prepared as NB-101 (THINGS-EEG1); plan, gates and commands in
+> `experiments/configs/NB-101.md`.
+
+
 - **Observation:** pretraining is the only lever since NB-083 that
   transferred to held-out images, and it added participants on the *same*
   images. The gap between training and held-out images says the number of
