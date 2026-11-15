@@ -659,3 +659,16 @@ Update (2026-11-16, ENS-002 ensembles on held-out images):
   models on the split raise held-out invNR (+0.0033 [+0.0013, +0.0055]) but
   Top-5 is 2 lower. Averaging many models smooths ranks without lifting
   Top-5, and an 11-member upload is impractical. Not pursued.
+
+Open decision (2026-11-16, for the user on 2026-11-17):
+
+- Base recipe stays NB-079 (Gifford pretraining), judged as its epoch 30–89
+  average. Held upload candidate: NB-085 average (17-participant NB-079
+  recipe). Uploaded so far: NB-083 (sealed 0.000457). Phase ends 2026-11-21
+  AoE; one upload per day; best of the last five counts.
+- Options: (a) upload the NB-085 average (no new work); (b) direction 4, a
+  loss that does not depend on the training catalogue (about a day);
+  (c) direction 5, a different encoder family (a day or more);
+  (d) Alljoined-1 pretraining, a different image set (a day or more of
+  preparation). Closed since 2026-11-13: finer time bins (NB-097), dropout
+  (NB-100), THINGS-EEG1 pretraining (NB-101), ensembles (ENS-002).
