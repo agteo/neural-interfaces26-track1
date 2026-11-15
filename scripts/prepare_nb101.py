@@ -46,6 +46,7 @@ import argparse
 import copy
 import hashlib
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -59,6 +60,9 @@ DATA = BCI / "data"
 RAW = DATA / "Grootswagers2022Human"
 THINGS_IMAGES = DATA / "THINGS-images"
 DERIVED = DATA / "Things1Derived"
+# participants.tsv: "incorrectly used 128-channel set-up, but only 64 connected"
+# (FCz reference, half the channels unconnected), so they are not converted.
+EXCLUDED = {49: "128-channel set-up, only 64 connected", 50: "128-channel set-up, only 64 connected"}
 GIFFORD = DATA / "Gifford2022Large" / "download"
 GIFFORD_PREP = REPO / "results" / "NB-079P" / "prep"
 CELL5_MANIFEST = REPO / "results/NB-076/20261105T064247187243Z/split-manifest.json"
@@ -125,6 +129,12 @@ def _events_table(tsv: Path, duration_s: float) -> tuple[pd.DataFrame, dict]:
         raise SystemExit(f"{tsv.name}: onsets outside the recording ({start.min():.1f}-{start.max():.1f} s of {duration_s:.1f} s)")
     if "duration" in events.columns and events["duration"].notna().all():
         dur = events["duration"].to_numpy(dtype=float) * unit
+        # ds003825 gives onsets in seconds but durations in ms (50 = 50 ms): an
+        # image cannot outlast the 0.1 s RSVP step, so larger values are ms.
+        if np.median(dur) > 0.1 + 1e-9:
+            dur = dur * 1e-3
+        if not (0 < np.median(dur) <= 0.1 + 1e-9):
+            raise SystemExit(f"{tsv.name}: median image duration {np.median(dur)} s; expected <= 0.1 s")
     else:
         dur = np.full(len(events), 0.05)
     parts = events["stim"].astype(str).str.replace("\\", "/", regex=False).str.split("/")
@@ -160,6 +170,10 @@ def cmd_convert(args: argparse.Namespace) -> None:
     for k in subject_list(args.subjects):
         if str(k) in index["subjects"]:
             print(f"sub-{k:02}: already converted")
+            continue
+        if k in EXCLUDED:
+            print(f"sub-{k:02}: excluded ({EXCLUDED[k]})")
+            shutil.rmtree(download / f"sub-{k:02}", ignore_errors=True)
             continue
         sub = f"sub-{k:02}"
         print(f"{sub}: downloading", flush=True)
@@ -201,7 +215,9 @@ def cmd_convert(args: argparse.Namespace) -> None:
             "original_channels": len(original), "interpolated": missing, "cz_restored_as_reference": "Cz" not in original,
             "duration_s": round(duration, 1), **stats,
         }
-        index_path.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+        tmp = index_path.with_suffix(".json.tmp")  # atomic: an interrupt never leaves a half-written index
+        tmp.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, index_path)
         print(f"{sub}: {stats['n_events']} events, {stats['n_images']} images, {duration / 60:.1f} min; "
               f"interpolated {missing or 'none'}", flush=True)
         del raw
@@ -237,8 +253,19 @@ def cmd_manifest(args: argparse.Namespace) -> None:
     gifford_dirs = list(meta["train_img_concepts"]) + list(meta["test_img_concepts"])
     assert len(xu_files) == 16740 and len(set(xu_files)) == 16740, "THINGS filenames are not unique keys"
     xu_index_of_file = {f: i for i, f in enumerate(xu_files)}
-    test_concepts = set(meta["test_img_concepts_THINGS"])
-    all_concepts = set(meta["train_img_concepts_THINGS"]) | test_concepts
+    # Gifford names concepts "<5-digit THINGS index>_<folder>" (e.g. 00010_aircraft_carrier);
+    # THINGS-EEG1 uses the bare THINGS-images folder name.  Strip the index after
+    # checking it is the folder's position in sorted THINGS-images.
+    folders = sorted(p.name for p in THINGS_IMAGES.iterdir() if p.is_dir())
+
+    def bare(concept: str) -> str:
+        number, name = concept.split("_", 1)
+        if not (len(number) == 5 and number.isdigit() and folders[int(number) - 1] == name):
+            raise SystemExit(f"Gifford concept {concept!r} does not match THINGS-images folder order")
+        return name
+
+    test_concepts = {bare(c) for c in meta["test_img_concepts_THINGS"]}
+    all_concepts = {bare(c) for c in meta["train_img_concepts_THINGS"]} | test_concepts
     assert len(test_concepts) == 200
 
     eeg1_concepts = set(events["category"])
