@@ -641,3 +641,14 @@ Update (2026-11-14, next direction: more distinct images, NB-101):
 - Files written, nothing run: `scripts/prepare_nb101.py`,
   `scripts/things1_study.py`, `scripts/run_nb101p.py`, `scripts/run_nb101.py`.
   Rules and commands: `experiments/configs/NB-101.md`.
+
+Update (2026-11-16, NB-101 THINGS-EEG1 pretraining):
+
+- **Result:** rejected. NB-101 average vs NB-079 average on `test_held_4rep`:
+  invNR −0.0031 [−0.0055, −0.0005], Top-100 −47 [−86, −7], Top-5 +5
+  [−8, +20].
+- THINGS-EEG1 added only 3,480 new images (+21%); 16,340 of its kept images
+  are Xu2025 training images. Its 1.03 M single-presentation 10 Hz trials
+  outnumbered Gifford's 0.66 M, and stage-A monitoring was worse than
+  NB-079P (invNR 0.709 vs 0.809). Gifford-only pretraining (NB-079P) stays.
+- Event-to-EEG time alignment of the converted data was not verified.

@@ -219,11 +219,17 @@ Each is one change against a named baseline, judged by the rule in
 - **Do after direction 1:** if finer time bins help EEGNet, an encoder built
   around time is the natural next step. If they do not, this is lower value.
 
-### 6. More distinct images for pretraining
+### 6. More distinct images for pretraining — NB-101 (rejected 2026-11-16)
 
 > **2026-11-14:** chosen as the next direction after NB-097 and NB-100 were
 > rejected. Prepared as NB-101 (THINGS-EEG1); plan, gates and commands in
 > `experiments/configs/NB-101.md`.
+>
+> **2026-11-16 result:** rejected. Held-out invNR −0.0031 [−0.0055, −0.0005]
+> and Top-100 −47 against the NB-079 average. THINGS-EEG1 shares 16,340 of
+> its images with Xu2025 and added only 3,480 new ones (+21%), so this was a
+> weak test of the idea; its single-presentation 10 Hz trials also made
+> stage-A monitoring worse. Alljoined-1 (different image set) is untested.
 
 
 - **Observation:** pretraining is the only lever since NB-083 that
