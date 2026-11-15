@@ -247,7 +247,14 @@ Each is one change against a named baseline, judged by the rule in
 - **Cost:** a day or more. Worth starting only if directions 1 to 4 are
   done or running.
 
-### 7. Ensembles, re-judged
+### 7. Ensembles, re-judged — ENS-002 (done 2026-11-16: no clear)
+
+> **2026-11-16 result:** `ensemble_predictions.py --per-window` now writes
+> ensembles `lg_heldout.py` can score in 4-repeat groups. Of three ensembles
+> fixed in advance, none clears: NB-079 + NB-101 ties (invNR −0.0001), adding
+> NB-084 hurts (−0.0027), and all 11 models raise invNR (+0.0033 [+0.0013,
+> +0.0055]) with Top-5 2 lower (35 vs 37). Record:
+> `experiments/configs/ENS-002.md`.
 
 - ENS-001 raised invNR but not Top-k on the old metric. Whether ensembles
   help on held-out images is untested. `scripts/ensemble_predictions.py`

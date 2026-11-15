@@ -652,3 +652,10 @@ Update (2026-11-16, NB-101 THINGS-EEG1 pretraining):
   outnumbered Gifford's 0.66 M, and stage-A monitoring was worse than
   NB-079P (invNR 0.709 vs 0.809). Gifford-only pretraining (NB-079P) stays.
 - Event-to-EEG time alignment of the converted data was not verified.
+
+Update (2026-11-16, ENS-002 ensembles on held-out images):
+
+- **Result:** no clear. NB-079 + NB-101 ties; adding NB-084 hurts; all 11
+  models on the split raise held-out invNR (+0.0033 [+0.0013, +0.0055]) but
+  Top-5 is 2 lower. Averaging many models smooths ranks without lifting
+  Top-5, and an 11-member upload is impractical. Not pursued.

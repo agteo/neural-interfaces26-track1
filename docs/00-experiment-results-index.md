@@ -5,7 +5,8 @@
 > (`scripts/lg_heldout.py`), and the ordered list of next experiments. Runs and commands:
 > `experiments/configs/NB-097.md`.
 > Latest (2026-11-16): NB-101, THINGS-EEG1 pretraining, rejected —
-> `experiments/configs/NB-101.md`.
+> `experiments/configs/NB-101.md`; ENS-002, ensembles on held-out images, no
+> clear — `experiments/configs/ENS-002.md`.
 
 This page is the portable entry point for experiment status and findings. It
 is intended for machines that have the Git repository but not the external
@@ -85,6 +86,7 @@ datasets, NeuralBench caches, checkpoints, or raw job files.
 | D2 | raw-EEG ridge, no network, held-out images | — | completed | held-out 4-repeat Top-5 0 / Top-100 272, invNR 0.588; constant predictor with no EEG 0.578 (NB-084 0.732) | linear read-out at the no-EEG floor, network adds a lot; held-out test images sit near the mean target, so prefer invNR over Top-100 | [NB-097 record](../experiments/configs/NB-097.md) |
 | NB-100 | Xu2025Alljoined, from NB-079P | 34 | completed | held-out 4-repeat Top-5 37 / Top-100 543, invNR 0.7399 (NB-079 average 37 / 561 / 0.7433) | dropout 0.5: rejected (invNR −0.0035 [−0.0054, −0.0016]); seen Top-100 −118, so less memorization without a held-out gain | [NB-097 record](../experiments/configs/NB-097.md) |
 | NB-101 | Xu2025Alljoined, from NB-101P (Gifford + THINGS-EEG1, 48 participants) | 34 | completed | held-out 4-repeat Top-5 42 / Top-100 514, invNR 0.7402 (NB-079 average 37 / 561 / 0.7433) | THINGS-EEG1 pretraining: rejected (invNR −0.0031 [−0.0055, −0.0005]); only 3,480 new images | [NB-101 record](../experiments/configs/NB-101.md) |
+| ENS-002 | per-window prediction ensembles, held-out images | — | completed | held-out 4-repeat Top-5 / Top-100 / invNR: E2 (079+101) 42 / 542 / 0.7432; E3 (+084) 40 / 529 / 0.7406; E11 (all 11) 35 / 569 / 0.7466 (NB-079 average 37 / 561 / 0.7433) | no clear: E11 invNR +0.0033 [+0.0013, +0.0055] but Top-5 −2; not pursued (would need 11 retrained members) | [ENS-002 record](../experiments/configs/ENS-002.md) |
 | Sealed | hidden 2026 Alljoined cohort | — | — | NB-078 native order 0.000112; with channel names 0.00032; leader 0.001123 | electrode order explained the first score | [Large-gallery evaluation](36-large-gallery-evaluation.md) |
 
 Current state (2026-11-10): the best sealed score is NB-083 at 0.000457 (Top-5 subject-aggregated, rank 63rd at upload). The best large-gallery development result is NB-079 at 98 hits, inverse normalized rank 0.717. NB-085, its 17-participant final model, reached 85 hits (within noise) and passes the upload rule; its epoch 30-89 weight average (NB-086) reaches 98 hits and is the recommended upload form, held while the recipe is improved. NB-087, keeping Gifford in the mix during fine-tuning, fell to 73 hits and was rejected. Sealed uploads are listed in `experiments/ledger.csv` (`SEALED-*` rows).
