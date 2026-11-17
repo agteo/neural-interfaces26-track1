@@ -1,0 +1,195 @@
+{
+  "label": "E11-ensemble-11xEEGNet",
+  "ensemble": "results\\ENS-002\\E11",
+  "method": "per-window mean over models of window predictions, each model divided by its mean window norm; scored by averaging windows within a query, then L2 normalization",
+  "members": [
+    {
+      "name": "NB-079",
+      "evaluation": "results\\LG-091A\\20261110T134756998511Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-079\\20261109T020014284494Z\\runs\\nb-079-584be72222deaa4e05b3\\averaged-epochs-30-89.ckpt",
+      "checkpoint_sha256": "bd2bfcc081227f17603540cfe506c34a960aa914934c5ed8946832b5e254dc79",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256
+      },
+      "scale": 17.570326830242582
+    },
+    {
+      "name": "NB-084",
+      "evaluation": "results\\LG-091B\\20261110T140253999129Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-084\\20261108T065528530721Z\\runs\\nb-084-9d030d8367f0be3dcccb\\selected.ckpt",
+      "checkpoint_sha256": "2c46cc2f04ec95e304b50681f08ac9a7ebd88d269ccb49581dc934add0ca9f64",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256
+      },
+      "scale": 15.690942481935894
+    },
+    {
+      "name": "NB-087",
+      "evaluation": "results\\LG-091C\\20261110T141408820180Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-087\\20261110T093112008598Z\\runs\\nb-087-b0ef2c3b1875856ebac3\\averaged-epochs-30-89.ckpt",
+      "checkpoint_sha256": "c58c3ad383f4c5800a6aaadd70bded819a86723d7526e3721db731a3cfb0ee60",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256
+      },
+      "scale": 21.676350859494537
+    },
+    {
+      "name": "NB-092",
+      "evaluation": "results\\LG-092\\20261112T125927464606Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-092\\20261112T071007322544Z\\runs\\nb-092-97e46446ba425d1fe39d\\averaged-epochs-30-89.ckpt",
+      "checkpoint_sha256": "68f0daa8384ba4f938bd0fad55b88a58d1001e41217d110a4fccb67071052eb9",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256
+      },
+      "scale": 24.24865707508313
+    },
+    {
+      "name": "NB-093",
+      "evaluation": "results\\LG-093\\20261111T162516027872Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-093\\20261111T143207925739Z\\runs\\nb-093-3f46eb90096de759b8ae\\averaged-epochs-30-89.ckpt",
+      "checkpoint_sha256": "a243d74e7b5aeb58f2bac11273d736e550b4f97293f3f23e2a409f9d8d215273",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256
+      },
+      "scale": 18.945736901075865
+    },
+    {
+      "name": "NB-094",
+      "evaluation": "results\\LG-094\\20261113T050300844169Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-094\\20261113T030319368296Z\\runs\\nb-094-33311768b572929ae55c\\averaged-epochs-30-89.ckpt",
+      "checkpoint_sha256": "f314e38e99dbe1f4b9288f33aeaea9773cdd6556436a1bb89b1fd67554d136e2",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256
+      },
+      "scale": 26.26454371378143
+    },
+    {
+      "name": "NB-095",
+      "evaluation": "results\\LG-095\\20261112T163050031869Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-095\\20261112T135136547534Z\\runs\\nb-095-77965a22f9ccf08cbb10\\averaged-epochs-30-89.ckpt",
+      "checkpoint_sha256": "2ab71361cfa0eedd29c5d4f32245b8886d6f0604f5690bad9abf20ce23455a91",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256
+      },
+      "scale": 24.9232292667509
+    },
+    {
+      "name": "NB-096",
+      "evaluation": "results\\LG-096\\20261113T100422347496Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-096\\20261113T071418412541Z\\runs\\nb-096-e2a1db82d32704ee7cab\\averaged-epochs-30-89.ckpt",
+      "checkpoint_sha256": "013a6b5f5b89a4dfde55420d2aba0ebe4a3d2453bac4b63dd9a5e5ee99459e0f",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256
+      },
+      "scale": 30.12416348091334
+    },
+    {
+      "name": "NB-097",
+      "evaluation": "results\\LG-097\\20261113T144422330840Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-097\\20261113T111245562896Z\\runs\\nb-097-19f1484f1879ba85cbec\\averaged-epochs-30-89.ckpt",
+      "checkpoint_sha256": "bbbd4f507a141762e283058333f1e33a319309b5ad4daf24496b739c9cabe509",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256,
+        "pool2_kernel_size": 2
+      },
+      "scale": 25.35451104741696
+    },
+    {
+      "name": "NB-100",
+      "evaluation": "results\\LG-100\\20261114T060236798164Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-100\\20261114T042331281223Z\\runs\\nb-100-8f45dcc5d5ea3209c4ff\\averaged-epochs-30-89.ckpt",
+      "checkpoint_sha256": "6e96bb37298c5fb44957fa79690182159b0b016c1ea058e2e776d58dc0165c43",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256,
+        "drop_prob": 0.5
+      },
+      "scale": 15.721945526441816
+    },
+    {
+      "name": "NB-101",
+      "evaluation": "results\\LG-101\\20261115T160915603405Z",
+      "checkpoint": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\results\\NB-101\\20261115T134357446594Z\\runs\\nb-101-5bcd612801a32de21ea9\\averaged-epochs-30-89.ckpt",
+      "checkpoint_sha256": "1a4e459ad5bfb5f0b5203a33fd7ca7991c54f9fea4ab80aa969ea634b5261f03",
+      "model_kwargs": {
+        "F1": 64,
+        "D": 4,
+        "F2": 256
+      },
+      "scale": 18.912233617497257
+    }
+  ],
+  "input_contract": {
+    "n_chans": 32,
+    "n_times": 120,
+    "n_outputs": 1536
+  },
+  "inference_transform": {
+    "per_window_channel_normalization": {
+      "unbiased": false,
+      "std_floor": 0.0001
+    },
+    "leading_zero_mask_samples": 24,
+    "training_ch_names": [
+      "Cz",
+      "FCz",
+      "AFz",
+      "Fp1",
+      "F5",
+      "F1",
+      "CP5",
+      "CP3",
+      "CP1",
+      "P1",
+      "P3",
+      "P5",
+      "P7",
+      "PO7",
+      "PO3",
+      "O1",
+      "Pz",
+      "POz",
+      "Oz",
+      "O2",
+      "PO4",
+      "PO8",
+      "P8",
+      "P6",
+      "P4",
+      "P2",
+      "CP2",
+      "CP4",
+      "CP6",
+      "F2",
+      "F6",
+      "Fp2"
+    ],
+    "combination": "mean over members of member_output / member_scale"
+  },
+  "package_files": {
+    "submission.py": "b7f37eac7aafb0679932e41ceeffa4c39795cc63b44c92348163d135f2209b00",
+    "weights.pt": "ad00973a1c8f812fecc4248fc419890ac16014783dc21d346d399d15721169c8"
+  },
+  "upload_zip": "C:\\Users\\alext\\Documents\\BCI\\neural-interfaces26-track1\\submission\\E11-ensemble-11xEEGNet.zip",
+  "upload_zip_sha256": "cbc08a01dc49dd5efd1e038dce4f3ff79f99d1a9b21d5825b2c43ee7f9fdc465",
+  "upload_zip_bytes": 69147446
+}
