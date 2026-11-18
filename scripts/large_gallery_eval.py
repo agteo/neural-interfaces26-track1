@@ -261,8 +261,34 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     module.to(device).eval()
+    bn_layers = []
+    if args.bn_batch_stats:
+        # Batch statistics without touching the stored running averages: in
+        # training mode with track_running_stats=False, BatchNorm passes no
+        # buffers to F.batch_norm, so it normalizes with the batch and updates
+        # nothing.  Dropout stays in eval mode.
+        for layer in module.modules():
+            if isinstance(layer, torch.nn.modules.batchnorm._BatchNorm):
+                layer.train()
+                layer.track_running_stats = False
+                bn_layers.append(layer)
+        if not bn_layers:
+            raise RuntimeError("--bn-batch-stats: the model has no BatchNorm layers")
+        print(f"Prediction-time BatchNorm batch statistics in {len(bn_layers)} layers", flush=True)
     loader = loaders["val"]
     n_windows = len(loader.dataset)
+    window_order = None
+    if args.shuffle_windows:
+        # Mixed-participant batches, as the platform's predict() receives.  A
+        # fixed permutation is used and the outputs are put back into the
+        # unshuffled order afterwards, so rows (and lg_heldout.py's repeat
+        # groups) line up exactly with an unshuffled evaluation.
+        window_order = torch.randperm(n_windows, generator=torch.Generator().manual_seed(0))
+        loader = torch.utils.data.DataLoader(
+            loader.dataset, batch_size=args.batch_size, sampler=window_order.tolist(),
+            collate_fn=loader.collate_fn, num_workers=0,
+        )
+        print(f"Shuffled windows across participants into batches of {args.batch_size} (permutation seed 0)", flush=True)
     print(f"Evaluating {n_windows} windows from {manifest['split']['validation_subjects']} on {device}", flush=True)
 
     preds = np.empty((n_windows, 1536), dtype=np.float16)
@@ -316,6 +342,15 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
                 rate = cursor / max(time.perf_counter() - started, 1e-9)
                 print(f"  batch {index}: {cursor}/{n_windows} windows ({rate:.0f}/s), {len(gallery)} images", flush=True)
     preds = preds[:cursor]
+    if window_order is not None:
+        if cursor != n_windows:
+            raise RuntimeError("--shuffle-windows needs a complete pass (no --limit-batches) to restore the row order")
+        if shift_preds is not None:
+            raise RuntimeError("--shuffle-windows is not combined with --tta-shifts")
+        restore = torch.argsort(window_order).numpy()
+        preds = preds[restore]
+        subjects = [subjects[i] for i in restore]
+        filepaths = [filepaths[i] for i in restore]
     if shift_preds is not None:
         shift_preds.flush()
     gallery_paths = sorted(gallery)
@@ -353,6 +388,9 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
         "common_average_reference": args.common_average_reference,
         "tta_shifts": args.tta_shifts or None,
         "input_average_repeats": bool(args.input_average_repeats),
+        "shuffle_windows": bool(args.shuffle_windows),
+        "bn_batch_stats": len(bn_layers) if args.bn_batch_stats else None,
+        "eval_batch_size": args.batch_size,
         "tta_policy": None if not args.tta_shifts else "mean of raw predictions over edge-replicated time shifts of each window, before normalization and mask; stateless",
         "evaluated_subjects": manifest["split"]["validation_subjects"],
         "n_windows": int(cursor),
@@ -511,6 +549,12 @@ def main() -> None:
     parser.add_argument("--input-average-repeats", action="store_true",
                         help="Diagnostic D1 (NB-092): feed every window the mean of its (participant, image)'s "
                              "per-window-standardized repeats instead of its own trial; two passes over the data")
+    parser.add_argument("--shuffle-windows", action="store_true",
+                        help="Shuffle evaluation windows across participants (as the platform's predict batches are); "
+                             "rows stay aligned because participant and image are recorded per batch")
+    parser.add_argument("--bn-batch-stats", action="store_true",
+                        help="Prediction-time BatchNorm: normalize with the current batch's statistics instead of the "
+                             "stored running averages (buffers untouched); use with --shuffle-windows --batch-size 64")
     parser.add_argument("--limit-batches", type=int, default=0, help="Smoke test: stop after this many batches")
     args = parser.parse_args()
     if args.score_only is not None:
