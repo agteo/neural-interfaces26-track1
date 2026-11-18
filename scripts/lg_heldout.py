@@ -14,6 +14,11 @@ ranked against the full gallery:
                         (about 20 pseudo-queries per participant and image),
                         comparable with ``seen`` -- the main decision metric
 * ``test_held_1rep``    the same 200 images, single trials
+* ``test_held_4rep_T200`` / ``test_held_allrep_T200``  the same queries ranked
+                        against the 200 held-out test images only.  The
+                        sealed gallery holds no training images (its target
+                        images are absent from all public data), so these are
+                        the closer analogue; invNR is normalized by 199.
 
 Which images are held out is read from each artifact's own
 ``source-split-manifest.json`` (``NAME=DIR@MANIFEST_DIR`` overrides it).
@@ -41,7 +46,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-SETS = ("seen", "val_held", "test_held_allrep", "test_held_4rep", "test_held_1rep")
+SETS = ("seen", "val_held", "test_held_allrep", "test_held_4rep", "test_held_1rep",
+        "test_held_4rep_T200", "test_held_allrep_T200")
 TOPK = (5, 20, 100)
 GROUP = 4  # repeats per pseudo-query
 
@@ -135,6 +141,18 @@ def load(spec: str, device: str) -> tuple[str, dict]:
         p_subject, p_image = subjects[(up // 4096) // n_gallery], names[(up // 4096) % n_gallery]
         sets["test_held_4rep"] = {"rank": rank_p, "id": _join(p_subject, p_image, up % 4096), "image": p_image,
                                   "mean_repeats": float(GROUP)}
+        # T200: the same queries ranked against the held-out test images only.
+        # The sealed gallery holds no training images (its target images are
+        # absent from all public data), so this is the closer analogue.
+        test_cols = torch.nonzero(group_t == 2).squeeze(1)
+        to_sub = torch.full((n_gallery,), -1, dtype=torch.long, device=device)
+        to_sub[test_cols] = torch.arange(len(test_cols), device=device)
+        gallery_t200 = gallery[test_cols]
+        sets["test_held_4rep_T200"] = {**sets["test_held_4rep"], "n_gallery": int(len(test_cols)),
+                                       "rank": _ranks(query_p, gallery_t200, to_sub[(unique_p // 4096) % n_gallery])}
+        allrep = torch.from_numpy(q_group == 2).to(device)
+        sets["test_held_allrep_T200"] = {**sets["test_held_allrep"], "n_gallery": int(len(test_cols)),
+                                         "rank": _ranks(query[allrep], gallery_t200, to_sub[unique[allrep] % n_gallery])}
         rank_s = _ranks(F.normalize(pred[index], dim=-1), gallery, k % n_gallery)
         ks = k.cpu().numpy()
         s_subject, s_image = subjects[ks // n_gallery], names[ks % n_gallery]
@@ -150,6 +168,7 @@ def load(spec: str, device: str) -> tuple[str, dict]:
 
 def summary(entry: dict, n_gallery: int, bootstrap: int, rng: np.random.Generator) -> dict:
     rank, image = entry["rank"], entry["image"]
+    n_gallery = entry.get("n_gallery", n_gallery)
     out: dict = {"queries": int(len(rank)), "images": int(len(np.unique(image))), "mean_repeats": entry["mean_repeats"]}
     if not len(rank):
         return out
@@ -171,6 +190,7 @@ def summary(entry: dict, n_gallery: int, bootstrap: int, rng: np.random.Generato
 
 
 def paired(new: dict, ref: dict, n_gallery: int, bootstrap: int, rng: np.random.Generator) -> dict:
+    n_gallery = new.get("n_gallery", n_gallery)
     common, i_new, i_ref = np.intersect1d(new["id"], ref["id"], return_indices=True)
     out: dict = {"shared_queries": int(len(common))}
     if not len(common):
