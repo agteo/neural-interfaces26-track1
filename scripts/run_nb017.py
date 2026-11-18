@@ -637,6 +637,9 @@ def main() -> None:
                         help="Weight of the auxiliary DINOv2 neighbour-soft-label KL term (needs --gallery-targets); 0 disables")
     parser.add_argument("--soft-target-temperature", type=float, default=0.085,
                         help="Temperature of the soft labels and of the prediction's gallery distribution")
+    parser.add_argument("--regression-weight", type=float, default=0.0,
+                        help="Weight of an auxiliary centered-cosine regression term, 1 - cos(pred, normalize(target) - "
+                             "mean training target) (needs --gallery-targets); 0 disables")
     parser.add_argument("--repeat-average-prob", type=float, default=0.0,
                         help="NB-092: probability that a training example is the mean of k>=2 repeats of its (participant, image); 0 disables")
     parser.add_argument("--repeat-average-max", type=int, default=8,
@@ -699,6 +702,16 @@ def main() -> None:
                          "another objective, distillation or the subject adversary")
     if args.soft_target_weight and args.gallery_targets is None:
         raise ValueError("--soft-target-weight requires --gallery-targets")
+    if args.regression_weight < 0:
+        raise ValueError("--regression-weight must be non-negative")
+    if args.regression_weight and (
+        args.objective != "clip-single-positive" or args.distill_teacher_checkpoint is not None
+        or args.subject_adversary_strength or args.soft_target_weight
+    ):
+        raise ValueError("--regression-weight is an auxiliary to the stock ClipLoss only; do not combine it with "
+                         "another objective, distillation, soft targets or the subject adversary")
+    if args.regression_weight and args.gallery_targets is None:
+        raise ValueError("--regression-weight requires --gallery-targets")
     if not 0.0 <= args.repeat_average_prob <= 1.0 or args.repeat_average_max < 2:
         raise ValueError("--repeat-average-prob must be in [0, 1] and --repeat-average-max at least 2")
     if args.repeat_average_prob and (augment or args.channel_dropout_p or args.soft_target_weight):
@@ -720,7 +733,7 @@ def main() -> None:
     if args.batch_size is not None and args.batch_size < 1:
         raise ValueError("--batch-size must be positive")
     gallery_data = None
-    if args.objective == "gallery-infonce" or args.soft_target_weight:
+    if args.objective == "gallery-infonce" or args.soft_target_weight or args.regression_weight:
         if args.gallery_targets is None:
             raise ValueError("--objective gallery-infonce and --soft-target-weight require --gallery-targets")
         args.gallery_targets = args.gallery_targets.resolve()
@@ -1160,6 +1173,12 @@ def main() -> None:
                 "max_repeats": args.repeat_average_max,
                 "policy": "training only; with this probability an example's EEG is the mean of k (uniform 2..min(max, group size)) per-window-standardized repeats of the same (participant, image), itself included; model normalization and mask run afterwards",
             },
+            "regression": None if not args.regression_weight else {
+                "weight": args.regression_weight,
+                "targets": str(args.gallery_targets),
+                "targets_sha256": _sha256(args.gallery_targets),
+                "policy": "auxiliary mean(1 - cos(pred, normalize(target) - mean normalized training-image target)), added to the stock ClipLoss; training only; no parameters",
+            },
             "soft_target": None if not args.soft_target_weight else {
                 "weight": args.soft_target_weight,
                 "temperature": args.soft_target_temperature,
@@ -1402,6 +1421,38 @@ def main() -> None:
                 return total
 
             self._brain_module.training_step = MethodType(soft_target_training_step, self._brain_module)
+        if args.regression_weight:
+            assert gallery_data is not None and gallery_rows is not None
+            # Raw targets share a large common component (cosine about 0.8 with
+            # their mean), so regress toward the centered target direction.
+            target_mean = F.normalize(torch.from_numpy(gallery_data["gallery"][gallery_rows]).float(), dim=-1).mean(dim=0)
+            original_regression_run_step = self._brain_module._run_step
+
+            def regression_training_step(module, batch, batch_idx):
+                nonlocal target_mean
+                retrieval_loss, prediction, targets = original_regression_run_step(batch, step_name="train", batch_idx=batch_idx)
+                if target_mean.device != prediction.device:
+                    target_mean = target_mean.to(prediction.device)
+                if targets.ndim == 3 and targets.shape[1] == 1:
+                    targets = targets.squeeze(1)
+                centered = F.normalize(targets.float(), dim=-1) - target_mean
+                regression = (1.0 - F.cosine_similarity(prediction.float(), centered, dim=-1)).mean()
+                total = retrieval_loss + args.regression_weight * regression
+                module.log("train/regression_loss", regression, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=False, batch_size=targets.shape[0])
+                module.log("train/loss_total", total, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=True, batch_size=targets.shape[0])
+                return total
+
+            self._brain_module.training_step = MethodType(regression_training_step, self._brain_module)
+            event(
+                "centered_cosine_regression_auxiliary",
+                weight=args.regression_weight,
+                n_gallery_images=int(len(gallery_rows)),
+                gallery_targets=str(args.gallery_targets),
+                gallery_targets_sha256=_sha256(args.gallery_targets),
+                policy="stock ClipLoss + weight x mean(1 - cos(pred, normalize(target) - mean normalized training-image target)); training only; no parameters",
+            )
             event(
                 "soft_target_auxiliary",
                 weight=args.soft_target_weight,
