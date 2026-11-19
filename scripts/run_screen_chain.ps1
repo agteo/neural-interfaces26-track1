@@ -1,7 +1,8 @@
 # One screening run: smoke test, full training, epoch 30-89 average, 4-participant large-gallery eval,
 # held-out scoring vs the NB-079 average. Start-Process -Wait steps (PowerShell 5.1 stderr bug, NB-106.md).
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_screen_chain.ps1 -Id NB-111 -Launcher scripts\run_nb111.py
-param([Parameter(Mandatory)][string]$Id, [Parameter(Mandatory)][string]$Launcher)
+#   Resume an interrupted training (skips the smoke test): add -Resume results\NB-113\<stamp>\runs\<run>\last.ckpt
+param([Parameter(Mandatory)][string]$Id, [Parameter(Mandatory)][string]$Launcher, [string]$Resume = "")
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
@@ -19,10 +20,14 @@ function Step($name, [string[]]$arguments) {
 }
 function Latest($pattern) { (Get-ChildItem $pattern -Directory -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1).FullName }
 
-$smoke = Join-Path $repo "results\$Id-smoke"
-Step "smoke" @($Launcher, "--epochs", "1", "--limit-train-batches", "20", "--limit-val-batches", "5", "--output", "`"$smoke`"")
-Remove-Item -Recurse -Force $smoke
-Step "train" @($Launcher)
+if ($Resume) {
+    Step "train-resume" @($Launcher, "--resume", "`"$Resume`"")
+} else {
+    $smoke = Join-Path $repo "results\$Id-smoke"
+    Step "smoke" @($Launcher, "--epochs", "1", "--limit-train-batches", "20", "--limit-val-batches", "5", "--output", "`"$smoke`"")
+    Remove-Item -Recurse -Force $smoke
+    Step "train" @($Launcher)
+}
 $run = Latest (Join-Path $repo "results\$Id\2*\runs\*")
 if (-not $run) { Note "no run directory; chain stopped"; exit 1 }
 Step "average" @("scripts\average_checkpoints.py", "--run", "`"$run`"")
