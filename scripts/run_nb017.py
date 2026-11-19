@@ -640,6 +640,11 @@ def main() -> None:
     parser.add_argument("--regression-weight", type=float, default=0.0,
                         help="Weight of an auxiliary centered-cosine regression term, 1 - cos(pred, normalize(target) - "
                              "mean training target) (needs --gallery-targets); 0 disables")
+    parser.add_argument("--concept-blend-alpha", type=float, default=0.0,
+                        help="NB-111: train against normalize((1-a)*target + a*mean of its THINGS concept's training-split "
+                             "targets) under the stock ClipLoss (needs --gallery-targets and --concept-metadata); 0 disables")
+    parser.add_argument("--concept-metadata", type=Path,
+                        help="Gifford2022 image_metadata.npy (train_img_concepts in Xu2025 stimulus index order)")
     parser.add_argument("--repeat-average-prob", type=float, default=0.0,
                         help="NB-092: probability that a training example is the mean of k>=2 repeats of its (participant, image); 0 disables")
     parser.add_argument("--repeat-average-max", type=int, default=8,
@@ -712,6 +717,16 @@ def main() -> None:
                          "another objective, distillation, soft targets or the subject adversary")
     if args.regression_weight and args.gallery_targets is None:
         raise ValueError("--regression-weight requires --gallery-targets")
+    if not 0.0 <= args.concept_blend_alpha <= 1.0:
+        raise ValueError("--concept-blend-alpha must be in [0, 1]")
+    if args.concept_blend_alpha and (
+        args.objective != "clip-single-positive" or args.distill_teacher_checkpoint is not None
+        or args.subject_adversary_strength or args.soft_target_weight or args.regression_weight
+    ):
+        raise ValueError("--concept-blend-alpha replaces the stock ClipLoss targets only; do not combine it with "
+                         "another objective, distillation, soft targets, regression or the subject adversary")
+    if args.concept_blend_alpha and (args.gallery_targets is None or args.concept_metadata is None):
+        raise ValueError("--concept-blend-alpha requires --gallery-targets and --concept-metadata")
     if not 0.0 <= args.repeat_average_prob <= 1.0 or args.repeat_average_max < 2:
         raise ValueError("--repeat-average-prob must be in [0, 1] and --repeat-average-max at least 2")
     if args.repeat_average_prob and (augment or args.channel_dropout_p or args.soft_target_weight):
@@ -733,7 +748,7 @@ def main() -> None:
     if args.batch_size is not None and args.batch_size < 1:
         raise ValueError("--batch-size must be positive")
     gallery_data = None
-    if args.objective == "gallery-infonce" or args.soft_target_weight or args.regression_weight:
+    if args.objective == "gallery-infonce" or args.soft_target_weight or args.regression_weight or args.concept_blend_alpha:
         if args.gallery_targets is None:
             raise ValueError("--objective gallery-infonce and --soft-target-weight require --gallery-targets")
         args.gallery_targets = args.gallery_targets.resolve()
@@ -1173,6 +1188,13 @@ def main() -> None:
                 "max_repeats": args.repeat_average_max,
                 "policy": "training only; with this probability an example's EEG is the mean of k (uniform 2..min(max, group size)) per-window-standardized repeats of the same (participant, image), itself included; model normalization and mask run afterwards",
             },
+            "concept_blend": None if not args.concept_blend_alpha else {
+                "alpha": args.concept_blend_alpha,
+                "targets": str(args.gallery_targets),
+                "targets_sha256": _sha256(args.gallery_targets),
+                "concept_metadata": str(args.concept_metadata),
+                "policy": "stock ClipLoss against normalize((1-a)*normalize(target) + a*mean normalized target of the same THINGS concept over training-split images); training only; validation and evaluation targets unchanged",
+            },
             "regression": None if not args.regression_weight else {
                 "weight": args.regression_weight,
                 "targets": str(args.gallery_targets),
@@ -1421,6 +1443,61 @@ def main() -> None:
                 return total
 
             self._brain_module.training_step = MethodType(soft_target_training_step, self._brain_module)
+        if args.concept_blend_alpha:
+            assert gallery_data is not None and gallery_rows is not None
+            meta = np.load(args.concept_metadata, allow_pickle=True).item()
+            train_concepts = list(meta["train_img_concepts"])
+            if len(train_concepts) != 16540:
+                raise RuntimeError("Expected 16,540 Gifford training-image concepts")
+            train_paths = manifest["split"]["train_images"]
+            normalized = F.normalize(torch.from_numpy(gallery_data["gallery"][gallery_rows]).float(), dim=-1)
+            concept_of = []
+            for path in train_paths:
+                index = int(Path(str(path).replace("\\", "/")).stem)
+                concept_of.append(train_concepts[index] if index < 16540 else f"test-{index}")
+            names = sorted(set(concept_of))
+            concept_id = torch.tensor([names.index(c) for c in concept_of])
+            sums = torch.zeros(len(names), normalized.shape[1]).index_add_(0, concept_id, normalized)
+            counts = torch.bincount(concept_id, minlength=len(names)).float()
+            means = sums / counts[:, None]
+            alpha = args.concept_blend_alpha
+            blended = F.normalize((1 - alpha) * normalized + alpha * means[concept_id], dim=-1)
+            blend_class_of = {str(path): row for row, path in enumerate(train_paths)}
+            original_blend_run_step = self._brain_module._run_step
+            blend_verified = {"done": False}
+
+            def concept_blend_training_step(module, batch, batch_idx):
+                nonlocal blended
+                _, prediction, targets = original_blend_run_step(batch, step_name="train", batch_idx=batch_idx)
+                if blended.device != prediction.device:
+                    blended = blended.to(prediction.device)
+                if targets.ndim == 3 and targets.shape[1] == 1:
+                    targets = targets.squeeze(1)
+                rows = torch.tensor([blend_class_of[str(segment.trigger.filepath)] for segment in batch.segments],
+                                    device=prediction.device, dtype=torch.long)
+                if not blend_verified["done"]:
+                    # Each window's own normalized target must equal its training-row target.
+                    own = F.normalize(targets.float(), dim=-1)
+                    if not torch.allclose(normalized.to(prediction.device)[rows], own, atol=1e-3):
+                        raise RuntimeError("Training rows do not match the batch targets; check gallery provenance")
+                    blend_verified["done"] = True
+                loss = module.loss(prediction, blended[rows].to(prediction.dtype))
+                module.log("train/concept_blend_loss", loss, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=True, batch_size=rows.numel())
+                return loss
+
+            self._brain_module.training_step = MethodType(concept_blend_training_step, self._brain_module)
+            event(
+                "concept_blend_targets",
+                alpha=alpha,
+                n_training_images=int(len(train_paths)),
+                n_concepts=len(names),
+                min_images_per_concept=int(counts.min()),
+                max_images_per_concept=int(counts.max()),
+                mean_cos_blend_to_own=float((blended * normalized).sum(-1).mean()),
+                gallery_targets=str(args.gallery_targets),
+                gallery_targets_sha256=_sha256(args.gallery_targets),
+            )
         if args.regression_weight:
             assert gallery_data is not None and gallery_rows is not None
             # Raw targets share a large common component (cosine about 0.8 with
