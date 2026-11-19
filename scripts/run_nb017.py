@@ -645,6 +645,10 @@ def main() -> None:
                              "targets) under the stock ClipLoss (needs --gallery-targets and --concept-metadata); 0 disables")
     parser.add_argument("--concept-metadata", type=Path,
                         help="Gifford2022 image_metadata.npy (train_img_concepts in Xu2025 stimulus index order)")
+    parser.add_argument("--alt-targets", type=Path,
+                        help="NB-112: NPZ (gallery, gallery_paths) of alternative training targets, e.g. DINOv2 of blurred images")
+    parser.add_argument("--alt-target-prob", type=float, default=0.0,
+                        help="NB-112: per training window, probability of training against its --alt-targets row instead of its own target")
     parser.add_argument("--repeat-average-prob", type=float, default=0.0,
                         help="NB-092: probability that a training example is the mean of k>=2 repeats of its (participant, image); 0 disables")
     parser.add_argument("--repeat-average-max", type=int, default=8,
@@ -725,6 +729,14 @@ def main() -> None:
     ):
         raise ValueError("--concept-blend-alpha replaces the stock ClipLoss targets only; do not combine it with "
                          "another objective, distillation, soft targets, regression or the subject adversary")
+    if not 0.0 <= args.alt_target_prob <= 1.0:
+        raise ValueError("--alt-target-prob must be in [0, 1]")
+    if args.alt_target_prob and (
+        args.alt_targets is None or args.gallery_targets is None or args.concept_blend_alpha
+        or args.objective != "clip-single-positive" or args.distill_teacher_checkpoint is not None
+        or args.subject_adversary_strength or args.soft_target_weight or args.regression_weight
+    ):
+        raise ValueError("--alt-target-prob needs --alt-targets and --gallery-targets, with the stock ClipLoss and no other target/loss changes")
     if args.concept_blend_alpha and (args.gallery_targets is None or args.concept_metadata is None):
         raise ValueError("--concept-blend-alpha requires --gallery-targets and --concept-metadata")
     if not 0.0 <= args.repeat_average_prob <= 1.0 or args.repeat_average_max < 2:
@@ -748,7 +760,8 @@ def main() -> None:
     if args.batch_size is not None and args.batch_size < 1:
         raise ValueError("--batch-size must be positive")
     gallery_data = None
-    if args.objective == "gallery-infonce" or args.soft_target_weight or args.regression_weight or args.concept_blend_alpha:
+    if (args.objective == "gallery-infonce" or args.soft_target_weight or args.regression_weight or args.concept_blend_alpha
+            or args.alt_target_prob):
         if args.gallery_targets is None:
             raise ValueError("--objective gallery-infonce and --soft-target-weight require --gallery-targets")
         args.gallery_targets = args.gallery_targets.resolve()
@@ -1188,6 +1201,12 @@ def main() -> None:
                 "max_repeats": args.repeat_average_max,
                 "policy": "training only; with this probability an example's EEG is the mean of k (uniform 2..min(max, group size)) per-window-standardized repeats of the same (participant, image), itself included; model normalization and mask run afterwards",
             },
+            "alt_targets": None if not args.alt_target_prob else {
+                "probability": args.alt_target_prob,
+                "targets": str(args.alt_targets),
+                "targets_sha256": _sha256(args.alt_targets),
+                "policy": "per training window, with this probability the stock ClipLoss uses the window's image row of the alternative-target NPZ instead of its own target; training only; validation and evaluation targets unchanged",
+            },
             "concept_blend": None if not args.concept_blend_alpha else {
                 "alpha": args.concept_blend_alpha,
                 "targets": str(args.gallery_targets),
@@ -1443,6 +1462,47 @@ def main() -> None:
                 return total
 
             self._brain_module.training_step = MethodType(soft_target_training_step, self._brain_module)
+        if args.alt_target_prob:
+            assert gallery_data is not None and gallery_rows is not None
+            alt = np.load(args.alt_targets, allow_pickle=False)
+            if list(alt["gallery_paths"]) != list(gallery_data["gallery_paths"]):
+                raise RuntimeError("--alt-targets rows must align with --gallery-targets rows")
+            own_targets = F.normalize(torch.from_numpy(gallery_data["gallery"][gallery_rows]).float(), dim=-1)
+            alt_targets = torch.from_numpy(alt["gallery"][gallery_rows]).float()
+            alt_cos = float((F.normalize(alt_targets, dim=-1) * own_targets).sum(-1).mean())
+            alt_class_of = {str(path): row for row, path in enumerate(manifest["split"]["train_images"])}
+            original_alt_run_step = self._brain_module._run_step
+            alt_verified = {"done": False}
+
+            def alt_target_training_step(module, batch, batch_idx):
+                nonlocal own_targets, alt_targets
+                _, prediction, targets = original_alt_run_step(batch, step_name="train", batch_idx=batch_idx)
+                if alt_targets.device != prediction.device:
+                    own_targets, alt_targets = own_targets.to(prediction.device), alt_targets.to(prediction.device)
+                if targets.ndim == 3 and targets.shape[1] == 1:
+                    targets = targets.squeeze(1)
+                rows = torch.tensor([alt_class_of[str(segment.trigger.filepath)] for segment in batch.segments],
+                                    device=prediction.device, dtype=torch.long)
+                if not alt_verified["done"]:
+                    if not torch.allclose(own_targets[rows], F.normalize(targets.float(), dim=-1), atol=1e-3):
+                        raise RuntimeError("Training rows do not match the batch targets; check gallery provenance")
+                    alt_verified["done"] = True
+                use_alt = torch.rand(rows.numel(), device=prediction.device) < args.alt_target_prob
+                chosen = torch.where(use_alt[:, None], alt_targets[rows], targets.float())
+                loss = module.loss(prediction, chosen.to(prediction.dtype))
+                module.log("train/alt_target_loss", loss, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=True, batch_size=rows.numel())
+                return loss
+
+            self._brain_module.training_step = MethodType(alt_target_training_step, self._brain_module)
+            event(
+                "alt_target_augmentation",
+                probability=args.alt_target_prob,
+                alt_targets=str(args.alt_targets),
+                alt_targets_sha256=_sha256(args.alt_targets),
+                mean_cos_alt_to_own=alt_cos,
+                n_training_images=int(len(gallery_rows)),
+            )
         if args.concept_blend_alpha:
             assert gallery_data is not None and gallery_rows is not None
             meta = np.load(args.concept_metadata, allow_pickle=True).item()
