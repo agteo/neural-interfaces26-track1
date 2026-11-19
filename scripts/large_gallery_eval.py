@@ -183,6 +183,8 @@ def collect(args: argparse.Namespace, output: Path) -> Path:
         module.subject_adversary = SourceSubjectAdversary(1536, args.subject_adversary_hidden_width, 16)
     missing, unexpected = module.load_state_dict(state["state_dict"], strict=False)
     missing = [key for key in missing if not key.startswith(("metrics.", "test_full"))]
+    # NB-113's training-only auxiliary head lives outside model.* and is never used for prediction.
+    unexpected = [key for key in unexpected if not key.startswith("aux_head.")]
     if missing or unexpected:
         raise RuntimeError(f"Checkpoint/model mismatch. missing={missing} unexpected={unexpected}")
     channels = list(experiment.data.neuro._channels.keys())

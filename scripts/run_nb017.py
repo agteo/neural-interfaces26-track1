@@ -645,6 +645,11 @@ def main() -> None:
                              "targets) under the stock ClipLoss (needs --gallery-targets and --concept-metadata); 0 disables")
     parser.add_argument("--concept-metadata", type=Path,
                         help="Gifford2022 image_metadata.npy (train_img_concepts in Xu2025 stimulus index order)")
+    parser.add_argument("--aux-targets", type=Path,
+                        help="NB-113: NPZ (gallery, gallery_paths) of auxiliary targets (e.g. a shallower DINOv2 layer) for a "
+                             "training-only linear head on the features entering the network's final layer")
+    parser.add_argument("--aux-weight", type=float, default=0.0,
+                        help="NB-113: weight of the auxiliary head's stock-ClipLoss term; 0 disables")
     parser.add_argument("--alt-targets", type=Path,
                         help="NB-112: NPZ (gallery, gallery_paths) of alternative training targets, e.g. DINOv2 of blurred images")
     parser.add_argument("--alt-target-prob", type=float, default=0.0,
@@ -729,6 +734,14 @@ def main() -> None:
     ):
         raise ValueError("--concept-blend-alpha replaces the stock ClipLoss targets only; do not combine it with "
                          "another objective, distillation, soft targets, regression or the subject adversary")
+    if args.aux_weight < 0:
+        raise ValueError("--aux-weight must be non-negative")
+    if args.aux_weight and (
+        args.aux_targets is None or args.gallery_targets is None or args.alt_target_prob or args.concept_blend_alpha
+        or args.objective != "clip-single-positive" or args.distill_teacher_checkpoint is not None
+        or args.subject_adversary_strength or args.soft_target_weight or args.regression_weight
+    ):
+        raise ValueError("--aux-weight needs --aux-targets and --gallery-targets, with the stock ClipLoss and no other target/loss changes")
     if not 0.0 <= args.alt_target_prob <= 1.0:
         raise ValueError("--alt-target-prob must be in [0, 1]")
     if args.alt_target_prob and (
@@ -761,7 +774,7 @@ def main() -> None:
         raise ValueError("--batch-size must be positive")
     gallery_data = None
     if (args.objective == "gallery-infonce" or args.soft_target_weight or args.regression_weight or args.concept_blend_alpha
-            or args.alt_target_prob):
+            or args.alt_target_prob or args.aux_weight):
         if args.gallery_targets is None:
             raise ValueError("--objective gallery-infonce and --soft-target-weight require --gallery-targets")
         args.gallery_targets = args.gallery_targets.resolve()
@@ -1201,6 +1214,12 @@ def main() -> None:
                 "max_repeats": args.repeat_average_max,
                 "policy": "training only; with this probability an example's EEG is the mean of k (uniform 2..min(max, group size)) per-window-standardized repeats of the same (participant, image), itself included; model normalization and mask run afterwards",
             },
+            "aux_head": None if not args.aux_weight else {
+                "weight": args.aux_weight,
+                "targets": str(args.aux_targets),
+                "targets_sha256": _sha256(args.aux_targets),
+                "policy": "training-only linear head (module attribute aux_head, outside model.*) on the flattened input of the network's final layer, trained with the stock ClipLoss against the auxiliary targets and added to the main loss with this weight; not packaged, not used at evaluation",
+            },
             "alt_targets": None if not args.alt_target_prob else {
                 "probability": args.alt_target_prob,
                 "targets": str(args.alt_targets),
@@ -1462,6 +1481,61 @@ def main() -> None:
                 return total
 
             self._brain_module.training_step = MethodType(soft_target_training_step, self._brain_module)
+        if args.aux_weight:
+            assert gallery_data is not None and gallery_rows is not None
+            aux = np.load(args.aux_targets, allow_pickle=False)
+            if list(aux["gallery_paths"]) != list(gallery_data["gallery_paths"]):
+                raise RuntimeError("--aux-targets rows must align with --gallery-targets rows")
+            aux_targets = torch.from_numpy(aux["gallery"][gallery_rows]).float()
+            own_targets_aux = F.normalize(torch.from_numpy(gallery_data["gallery"][gallery_rows]).float(), dim=-1)
+            aux_cos = float((F.normalize(aux_targets, dim=-1) * own_targets_aux).sum(-1).mean())
+            network = self._brain_module.model
+            captured: dict[str, torch.Tensor] = {}
+            network.final_layer.register_forward_pre_hook(lambda _module, inputs: captured.__setitem__("x", inputs[0]))
+            n_chans = len(self.data.neuro._channels)
+            was_training = network.training
+            network.eval()
+            with torch.no_grad():
+                network(torch.zeros(2, n_chans, 120))
+            network.train(was_training)
+            aux_width = int(captured["x"][0].numel())
+            self._brain_module.aux_head = nn.Linear(aux_width, int(aux_targets.shape[1]))
+            aux_class_of = {str(path): row for row, path in enumerate(manifest["split"]["train_images"])}
+            original_aux_run_step = self._brain_module._run_step
+            aux_verified = {"done": False}
+
+            def aux_head_training_step(module, batch, batch_idx):
+                nonlocal aux_targets, own_targets_aux
+                retrieval_loss, prediction, targets = original_aux_run_step(batch, step_name="train", batch_idx=batch_idx)
+                if aux_targets.device != prediction.device:
+                    aux_targets, own_targets_aux = aux_targets.to(prediction.device), own_targets_aux.to(prediction.device)
+                if targets.ndim == 3 and targets.shape[1] == 1:
+                    targets = targets.squeeze(1)
+                rows = torch.tensor([aux_class_of[str(segment.trigger.filepath)] for segment in batch.segments],
+                                    device=prediction.device, dtype=torch.long)
+                if not aux_verified["done"]:
+                    if not torch.allclose(own_targets_aux[rows], F.normalize(targets.float(), dim=-1), atol=1e-3):
+                        raise RuntimeError("Training rows do not match the batch targets; check gallery provenance")
+                    aux_verified["done"] = True
+                features = captured["x"].flatten(1)
+                aux_loss = module.loss(module.aux_head(features), aux_targets[rows].to(features.dtype))
+                total = retrieval_loss + args.aux_weight * aux_loss
+                module.log("train/aux_head_loss", aux_loss, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=False, batch_size=rows.numel())
+                module.log("train/loss_total", total, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=True, batch_size=rows.numel())
+                return total
+
+            self._brain_module.training_step = MethodType(aux_head_training_step, self._brain_module)
+            event(
+                "auxiliary_head",
+                weight=args.aux_weight,
+                aux_targets=str(args.aux_targets),
+                aux_targets_sha256=_sha256(args.aux_targets),
+                feature_width=aux_width,
+                mean_cos_aux_to_main_target=aux_cos,
+                policy="training-only; head outside model.*; final layer and evaluation unchanged",
+            )
         if args.alt_target_prob:
             assert gallery_data is not None and gallery_rows is not None
             alt = np.load(args.alt_targets, allow_pickle=False)
