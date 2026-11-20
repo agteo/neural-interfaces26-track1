@@ -295,6 +295,58 @@ class SoftGalleryTargetLoss(nn.Module):
         return F.kl_div(log_p, labels, reduction="batchmean")
 
 
+class CrossSubjectBatchSampler(torch.utils.data.Sampler):
+    """NB-114: batches of ``images_per_batch`` images x ``k`` windows, the k windows
+    of an image drawn from k different participants (one random window each).
+
+    The epoch has the same number of batches as the stock shuffled loader
+    (``len(dataset) // batch_size``). Images are visited in concatenated random
+    permutations, so every eligible image appears equally often. Images seen by
+    fewer than k training participants are left out (counted in the setup event).
+    """
+
+    def __init__(self, segments, batch_size: int, k: int, seed: int):
+        if k < 2 or batch_size % k:
+            raise ValueError("k must be >= 2 and divide the batch size")
+        self.batch_size = batch_size
+        self.k = k
+        self.images_per_batch = batch_size // k
+        self.seed = seed
+        self.epoch = 0
+        by_image: dict[str, dict[str, list[int]]] = {}
+        for index, segment in enumerate(segments):
+            trigger = segment.trigger
+            by_image.setdefault(str(trigger.filepath), {}).setdefault(str(trigger.extra["subject"]), []).append(index)
+        self.images = [subjects for _, subjects in sorted(by_image.items()) if len(subjects) >= k]
+        self.n_images_total = len(by_image)
+        self.n_images_excluded = len(by_image) - len(self.images)
+        self.n_batches = len(segments) // batch_size
+        if len(self.images) < self.images_per_batch:
+            raise ValueError("Too few eligible images for one batch")
+
+    def __len__(self) -> int:
+        return self.n_batches
+
+    def __iter__(self):
+        rng = np.random.default_rng(self.seed + self.epoch)
+        self.epoch += 1
+        order: list[int] = []
+        needed = self.n_batches * self.images_per_batch
+        # Whole batches per permutation (a random tail of < images_per_batch images is skipped
+        # each pass) so no batch holds the same image twice.
+        usable = (len(self.images) // self.images_per_batch) * self.images_per_batch
+        while len(order) < needed:
+            order.extend(rng.permutation(len(self.images))[:usable].tolist())
+        for b in range(self.n_batches):
+            batch: list[int] = []
+            for image in order[b * self.images_per_batch:(b + 1) * self.images_per_batch]:
+                subjects = list(self.images[image].values())
+                for choice in rng.choice(len(subjects), size=self.k, replace=False):
+                    windows = subjects[int(choice)]
+                    batch.append(windows[int(rng.integers(len(windows)))])
+            yield batch
+
+
 class MultiPositiveInfoNCELoss(nn.Module):
     """Symmetric InfoNCE that keeps repeated fixed image targets positive.
 
@@ -645,6 +697,12 @@ def main() -> None:
                              "targets) under the stock ClipLoss (needs --gallery-targets and --concept-metadata); 0 disables")
     parser.add_argument("--concept-metadata", type=Path,
                         help="Gifford2022 image_metadata.npy (train_img_concepts in Xu2025 stimulus index order)")
+    parser.add_argument("--cross-subject-k", type=int, default=0,
+                        help="NB-114: training batches of batch_size/k images x k windows from k different "
+                             "participants; the stock-scored image loss counts each image once; 0 disables")
+    parser.add_argument("--consistency-weight", type=float, default=0.0,
+                        help="NB-114: weight of the cross-participant term (each window's prediction retrieves the "
+                             "other participants' predictions of the same image among the batch); needs --cross-subject-k")
     parser.add_argument("--aux-targets", type=Path,
                         help="NB-113: NPZ (gallery, gallery_paths) of auxiliary targets (e.g. a shallower DINOv2 layer) for a "
                              "training-only linear head on the features entering the network's final layer")
@@ -734,6 +792,15 @@ def main() -> None:
     ):
         raise ValueError("--concept-blend-alpha replaces the stock ClipLoss targets only; do not combine it with "
                          "another objective, distillation, soft targets, regression or the subject adversary")
+    if args.cross_subject_k and (
+        args.cross_subject_k < 2 or args.aux_weight or args.alt_target_prob or args.concept_blend_alpha
+        or args.repeat_average_prob or args.objective != "clip-single-positive"
+        or args.distill_teacher_checkpoint is not None or args.subject_adversary_strength
+        or args.soft_target_weight or args.regression_weight
+    ):
+        raise ValueError("--cross-subject-k needs k >= 2 with the stock ClipLoss and no other target/loss/loader changes")
+    if args.consistency_weight < 0 or (args.consistency_weight and not args.cross_subject_k):
+        raise ValueError("--consistency-weight must be non-negative and needs --cross-subject-k")
     if args.aux_weight < 0:
         raise ValueError("--aux-weight must be non-negative")
     if args.aux_weight and (
@@ -1213,6 +1280,14 @@ def main() -> None:
                 "average_prob": args.repeat_average_prob,
                 "max_repeats": args.repeat_average_max,
                 "policy": "training only; with this probability an example's EEG is the mean of k (uniform 2..min(max, group size)) per-window-standardized repeats of the same (participant, image), itself included; model normalization and mask run afterwards",
+            },
+            "cross_subject_batches": None if not args.cross_subject_k else {
+                "k": args.cross_subject_k,
+                "consistency_weight": args.consistency_weight,
+                "policy": "training batches of batch_size/k images x k windows from k different participants; image loss = "
+                          "stock ClipLoss scores (norm y, fixed scale) against the batch's unique image targets, so repeats of "
+                          "an image are not negatives; plus consistency_weight x cross-participant prediction retrieval "
+                          "(multi-positive over the other windows of the same image); validation loader and evaluation unchanged",
             },
             "aux_head": None if not args.aux_weight else {
                 "weight": args.aux_weight,
@@ -1836,6 +1911,71 @@ def main() -> None:
                 checkpoint=str(args.resume),
                 checkpoint_epoch=resume_state["epoch"],
                 checkpoint_step=resume_state["global_step"],
+            )
+        if args.cross_subject_k:
+            cs_sampler = CrossSubjectBatchSampler(
+                train_loader.dataset.segments, train_loader.batch_size, args.cross_subject_k, seed=args.data_seed + 93,
+            )
+            train_loader = torch.utils.data.DataLoader(
+                train_loader.dataset, batch_sampler=cs_sampler, collate_fn=train_loader.collate_fn,
+                num_workers=train_loader.num_workers, pin_memory=train_loader.pin_memory,
+            )
+            original_cs_run_step = self._brain_module._run_step
+            cs_verified = {"done": False}
+            k = args.cross_subject_k
+
+            def cross_subject_training_step(module, batch, batch_idx):
+                _, prediction, targets = original_cs_run_step(batch, step_name="train", batch_idx=batch_idx)
+                if targets.ndim == 3 and targets.shape[1] == 1:
+                    targets = targets.squeeze(1)
+                paths = [str(segment.trigger.filepath) for segment in batch.segments]
+                names = sorted(set(paths))
+                position = {name: i for i, name in enumerate(names)}
+                group = torch.tensor([position[path] for path in paths], device=prediction.device, dtype=torch.long)
+                first = torch.tensor([paths.index(name) for name in names], device=prediction.device, dtype=torch.long)
+                unique_targets = targets[first].to(prediction.dtype)
+                if not cs_verified["done"]:
+                    subjects = [str(segment.trigger.extra["subject"]) for segment in batch.segments]
+                    counts = torch.bincount(group, minlength=len(names))
+                    if len(names) * k != len(paths) or not bool((counts == k).all()):
+                        raise RuntimeError("Cross-subject batch does not hold images x k windows")
+                    for name in names:
+                        if len({subjects[i] for i, path in enumerate(paths) if path == name}) != k:
+                            raise RuntimeError("Windows of one image do not come from k different participants")
+                    if not torch.allclose(F.normalize(targets.float(), dim=-1),
+                                          F.normalize(unique_targets.float(), dim=-1)[group], atol=1e-5):
+                        raise RuntimeError("Windows of one image carry different targets")
+                    cs_verified["done"] = True
+                # Stock scoring (norm 'y', fixed unit scale) against each image once.
+                scores = module.loss.get_scores(prediction, unique_targets)
+                image_loss = F.cross_entropy(scores, group)
+                total = image_loss
+                if args.consistency_weight:
+                    pair = module.loss.get_scores(prediction, prediction)
+                    self_mask = torch.eye(len(paths), device=prediction.device, dtype=torch.bool)
+                    same = (group[:, None] == group[None, :]) & ~self_mask
+                    pair = pair.masked_fill(self_mask, float("-inf"))
+                    positive = torch.logsumexp(pair.masked_fill(~same, float("-inf")), dim=1)
+                    consistency = (torch.logsumexp(pair, dim=1) - positive).mean()
+                    total = image_loss + args.consistency_weight * consistency
+                    module.log("train/consistency_loss", consistency, on_step=True, on_epoch=True, logger=True,
+                               prog_bar=False, batch_size=len(paths))
+                module.log("train/image_loss", image_loss, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=False, batch_size=len(paths))
+                module.log("train/loss_total", total, on_step=True, on_epoch=True, logger=True,
+                           prog_bar=True, batch_size=len(paths))
+                return total
+
+            self._brain_module.training_step = MethodType(cross_subject_training_step, self._brain_module)
+            event(
+                "cross_subject_batches",
+                k=k,
+                images_per_batch=cs_sampler.images_per_batch,
+                batches_per_epoch=cs_sampler.n_batches,
+                eligible_images=len(cs_sampler.images),
+                excluded_images=cs_sampler.n_images_excluded,
+                consistency_weight=args.consistency_weight,
+                seed=args.data_seed + 93,
             )
         if args.repeat_average_prob:
             if train_loader.num_workers:
