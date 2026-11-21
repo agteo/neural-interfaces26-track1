@@ -1,7 +1,8 @@
 # Wait until the shared machine is free (no other agents' Python jobs, GPU idle, >= MinFreeMb available RAM
 # for FreeMinutes consecutive one-minute checks), then run the screening chain.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\gate_then_chain.ps1 -Id NB-114 -Launcher scripts\run_nb114.py
-param([Parameter(Mandatory)][string]$Id, [Parameter(Mandatory)][string]$Launcher, [string]$Resume = "",
+#   or any chain script with no arguments:  -Id final-day -ChainScript scripts\final_day_chain.ps1
+param([Parameter(Mandatory)][string]$Id, [string]$Launcher = "", [string]$ChainScript = "", [string]$Resume = "",
       [int]$FreeMinutes = 15, [int]$MinFreeMb = 7000)
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
@@ -25,7 +26,11 @@ while ($streak -lt $FreeMinutes) {
     if ($streak -lt $FreeMinutes) { Start-Sleep 60 }
 }
 Note "machine free; starting $Id chain"
-$chainArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $repo "scripts\run_screen_chain.ps1"), "-Id", $Id, "-Launcher", $Launcher)
-if ($Resume) { $chainArgs += @("-Resume", $Resume) }
+if ($ChainScript) {
+    $chainArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $repo $ChainScript))
+} else {
+    $chainArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $repo "scripts\run_screen_chain.ps1"), "-Id", $Id, "-Launcher", $Launcher)
+    if ($Resume) { $chainArgs += @("-Resume", $Resume) }
+}
 & powershell @chainArgs
 Note "$Id chain exit $LASTEXITCODE"
