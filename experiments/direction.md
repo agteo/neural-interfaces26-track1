@@ -700,3 +700,40 @@ Update (2026-11-21, literature pass and last checks):
 - ENS-008 E11 + NB-102 EEGConformer member: T200 +0.0003, no gain.
 - E11 remains the best result; nothing beats it on T200 by > 0.002. The last
   upload slot is held for the user's decision.
+
+Update (2026-11-21, final day: Fable pass 6 review and last options):
+
+- **Deadline is 23:59 UTC today.** `competition_image.yaml:72` ends the
+  sealed phase at `2026-11-21 23:59:59`, which Codabench reads as UTC, not
+  AoE. The runtime limit is 60 minutes (`execution_time_limit: 3600`), not 80.
+- **Use the last slot.** Best of the last five means a fifth upload cannot
+  lower the counted score (four are logged; confirm on Codabench). The bar is
+  "not clearly worse than E11 and not a near-copy", not "+0.002".
+- **Blind spot found:** no model has trained on the 200 Xu2025 `stim_test`
+  images. The split discards training participants × test images, and the
+  FAQ allows training on them. These are 200 new concepts on the same headset,
+  with about 81 repeats each. The only test of "more distinct images"
+  (NB-101, THINGS-EEG1) was confounded by a different paradigm.
+- **Option 1, NB-115 (recommended).**
+  - **V gate:** the NB-079 recipe plus training participants × half the test
+    images, capped at 20 repeats. Scored on the other half against the NB-079
+    average and E11. Predeclared no-harm gate: V − NB-079 avg ≥ 0 and
+    (E11 + V) − E11 ≥ −0.001.
+  - **Final members:** three 17-participant members trained with all 200
+    images, added to E11 in one package.
+- **Option 2, ENS-009 (no training, fallback):**
+  - **E11b:** a disjoint peer ensemble of the 11 cell-5 EEGNets not in E11
+    (NB-103 to NB-113).
+  - **E22:** E11 + E11b.
+  - **Rule:** T200 invNR ≥ E11 − 0.001 and Top-5 not clearly lower; prefer
+    E11b.
+- **One command runs everything:** `scripts\final_day_chain.ps1`. Rules,
+  commands, timing and the upload decision order are in
+  `experiments/configs/NB-115.md`.
+- **Review findings:**
+  - No wrapper bug found.
+  - The "sealed cohort shift" (about 4× vs 7–9× chance) is not established,
+    because the floor package was never uploaded.
+  - A wrapper latency-alignment idea was skipped (low prior).
+  - Expected gain is +0–15% sealed. Nothing available closes the 1.8× gap to
+    the leader.

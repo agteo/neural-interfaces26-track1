@@ -18,6 +18,21 @@ from neuralset.events import utils as events_utils
 from neuralset.events.study import EventsTransform
 
 
+def cap_repeats(events: pd.DataFrame, mask: pd.Series, cap: int) -> pd.Series:
+    """True for the first ``cap`` masked events of each (subject, filepath), ordered by ``start`` when present.
+
+    Shared by ``prepare_nb115.py`` (expected counts) and the split transform,
+    so both select the same events.
+    """
+    chosen = events.loc[mask, ["subject", "filepath"] + (["start"] if "start" in events.columns else [])]
+    if "start" in chosen.columns:
+        chosen = chosen.sort_values(["subject", "filepath", "start"], kind="stable")
+    keep_index = chosen.index[chosen.groupby(["subject", "filepath"], sort=False).cumcount() < cap]
+    out = pd.Series(False, index=events.index)
+    out.loc[keep_index] = True
+    return out
+
+
 class ConcatStudies(Step):
     """Generator step: run several study pipelines and stack their events (NB-087).
 
@@ -59,7 +74,14 @@ class JointParticipantImageHoldout(EventsTransform):
         # Optional participant-specific training cells (NB-090 ceiling
         # diagnostic): these participants train on only the listed images.
         for cell in split.get("extra_train_cells", []):
-            train |= images & subject.isin(cell["subjects"]) & filepath.isin(cell["images"])
+            cell_mask = images & subject.isin(cell["subjects"]) & filepath.isin(cell["images"])
+            cap = cell.get("max_events_per_subject_image")
+            if cap is not None:
+                # NB-115: keep only the first ``cap`` presentations of each
+                # (participant, image), in recording order, so 81-repeat
+                # stim_test images do not flood batches with duplicates.
+                cell_mask &= cap_repeats(out, cell_mask, int(cap))
+            train |= cell_mask
         val = images & subject.isin(split["validation_subjects"]) & filepath.isin(split["validation_images"])
         test = images & subject.isin(split["test_subjects"]) & filepath.isin(split["test_images"])
         if (train & val).any() or (train & test).any() or (val & test).any():

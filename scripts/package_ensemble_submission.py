@@ -23,6 +23,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import torch
 import yaml
 
@@ -49,6 +50,9 @@ def main() -> None:
     parser.add_argument("--ensemble", type=Path, required=True, help="ensemble_predictions.py --per-window output directory")
     parser.add_argument("--label", required=True)
     parser.add_argument("--output", type=Path, required=True, help="fresh package directory; the ZIP is written beside it")
+    parser.add_argument("--extra-member", action="append", default=[], type=Path,
+                        help="NB-115: another large_gallery_eval.py artifact to append (e.g. a final model that cannot "
+                             "be evaluated on the ensemble's participants); its scale is its own mean window norm")
     args = parser.parse_args()
 
     output = args.output.resolve()
@@ -58,12 +62,24 @@ def main() -> None:
     ensemble = json.loads((args.ensemble / "ensemble.json").read_text(encoding="utf-8"))
     if not ensemble.get("per_window"):
         raise RuntimeError("only --per-window ensembles can be packaged (query mode is not a per-window function)")
-    scales = ensemble["model_mean_window_norm"]
+    scales = dict(ensemble["model_mean_window_norm"])
+    evaluations = list(ensemble["models"])
+    for extra in args.extra_member:
+        key = str(extra)
+        if key in scales:
+            raise RuntimeError(f"{extra} is already a member")
+        pred = np.load(resolve(key) / "predictions.npz", allow_pickle=False)["pred"]
+        norm_sum = 0.0
+        for start in range(0, len(pred), 32768):  # same as ensemble_predictions.py
+            norm_sum += float(np.linalg.norm(pred[start:start + 32768].astype(np.float32), axis=1).sum())
+        scales[key] = norm_sum / len(pred)
+        evaluations.append(key)
+        del pred
     ch_names = json.loads(CHANNELS.read_text(encoding="utf-8"))["ch_names"]
     assert len(ch_names) == 32
 
     members, provenance_members = [], []
-    for evaluation in ensemble["models"]:
+    for evaluation in evaluations:
         collection = json.loads((resolve(evaluation) / "collection.json").read_text(encoding="utf-8"))
         ckpt = Path(collection["checkpoint"])
         digest = sha256(ckpt)
@@ -100,6 +116,7 @@ def main() -> None:
     provenance = {
         "label": args.label,
         "ensemble": str(args.ensemble),
+        "extra_members": [str(e) for e in args.extra_member],
         "method": ensemble["method"],
         "members": provenance_members,
         "input_contract": {"n_chans": 32, "n_times": 120, "n_outputs": 1536},
