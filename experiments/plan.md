@@ -86,6 +86,7 @@ participant/image-held-out evaluation before promoting a transfer model.
 | 4p | Upload E11 | uploaded by the user 2026-11-19: sealed Top-5 subject-agg 0.000618 (1.35× NB-083); one upload slot left, only for something beating E11 on T200 by > 0.002 |
 | 4q | Literature pass: NB-112 blurred targets, NB-113 shallow-layer aux head, NB-114 cross-participant (SCORE-style) batches; then PR-001 learned prior on E11 and ENS-008 E11 + EEGConformer | completed 2026-11-21: NB-112 T200 −0.0022, NB-113 −0.0004, NB-114 −0.046 (rejected); PR-001 kept the identity (no change); ENS-008 +0.0003 (no gain). E11 stays |
 | 4r | Final day (Fable pass 6): NB-115 stim_test-trained members (V gate on T100b, then F34/35/36 into E11) and ENS-009 E11b/E22 peer ensembles as fallback; one chain `scripts/final_day_chain.ps1` | prepared 2026-11-21, not run; deadline 23:59 UTC; rules, commands and upload order in `experiments/configs/NB-115.md` |
+| 4s | Final-day chain and last sealed upload | completed 2026-11-21: gate PASS, F34/35/36 trained; E11 + F3 uploaded, sealed 0.000603 vs E11 0.000618 (tie). Track closed; counted score E11 0.000618; summary `docs/38-track1-final-summary.md` |
 | 5 | a new ATCNet recipe | only revisit with a materially different, predeclared architecture hypothesis; NB-036/037's explicit recipe is rejected at 5.50% Top-5 |
 | 6 | ensemble of retained models | only if component models make different errors and combined inference stays within the one-A100, 80-minute contest limit |
 

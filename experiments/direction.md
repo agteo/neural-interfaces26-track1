@@ -737,3 +737,10 @@ Update (2026-11-21, final day: Fable pass 6 review and last options):
   - A wrapper latency-alignment idea was skipped (low prior).
   - Expected gain is +0–15% sealed. Nothing available closes the 1.8× gap to
     the leader.
+
+Update (2026-11-22, track closed):
+
+- **Last sealed upload:** E11 + NB-115F34/35/36 (also trained on
+  `stim_test`) scored 0.000603 vs E11's 0.000618, a tie. All five slots are
+  used; the counted score is E11, 0.000618.
+- **Final summary and lessons:** `docs/38-track1-final-summary.md`.

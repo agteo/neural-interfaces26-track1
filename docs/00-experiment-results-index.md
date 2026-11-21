@@ -1,5 +1,9 @@
 # Experiment results index
 
+> **Track closed (2026-11-22):** [38 — Track 1 final summary](38-track1-final-summary.md)
+> gives the counted sealed score (E11, 0.000618), all five uploads, what worked and what
+> did not, and lessons on evaluation.
+
 > **Start here (2026-11-13):** [37 — Held-out-image audit and next directions](37-held-out-image-audit-and-next-directions.md)
 > explains why large-gallery scores from NB-092 to NB-096 overstate progress, which metric to use now
 > (`scripts/lg_heldout.py`), and the ordered list of next experiments. Runs and commands:
