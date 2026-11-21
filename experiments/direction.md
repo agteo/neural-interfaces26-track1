@@ -672,3 +672,31 @@ Open decision (2026-11-16, for the user on 2026-11-17):
   (d) Alljoined-1 pretraining, a different image set (a day or more of
   preparation). Closed since 2026-11-13: finer time bins (NB-097), dropout
   (NB-100), THINGS-EEG1 pretraining (NB-101), ensembles (ENS-002).
+
+Update (2026-11-19, screens after ENS-002):
+
+- Judged on held-out invNR, both full gallery and T200 (held-out queries
+  ranked against the 200 held-out test images only; the closest analogue to
+  the sealed gallery, which holds no training images). Seed noise is about
+  ±0.002 (NB-110).
+- Rejected or no gain: NB-102 EEGConformer, NB-103 self-distillation, NB-104
+  dropout 0, BN-001 test-time batchnorm, NB-105–108 wider EEGNet with Gifford
+  pretraining (width saturates at F1=128), NB-109 centered-cosine regression
+  aux, NB-111 concept-blended targets, PP-001/PP-002 post-processing (full
+  gallery and T200 can move in opposite directions), ENS-003/ENS-006 ensembles.
+- E11 (11-model per-window ensemble) is best: vs NB-079 avg full +0.0033,
+  T200 +0.0055. The user uploaded it on 2026-11-19: sealed Top-5 subject-agg
+  0.000618 (1.35× NB-083). One upload slot left.
+
+Update (2026-11-21, literature pass and last checks):
+
+- NB-112 blurred-target augmentation (σ 6, p 0.5): T200 −0.0022, rejected.
+- NB-113 depth-0.4 DINOv2 auxiliary head: T200 −0.0004, tie, rejected.
+- NB-114 cross-participant batches (32 images × 2 participants + consistency
+  0.5): T200 −0.046, full −0.059, rejected. Batch-level validation looked
+  normal (~0.600), so it hurts full-gallery ranking specifically.
+- PR-001 learned residual prior on E11's predictions: early stopping kept the
+  identity in every fold (it memorizes training images); output = E11.
+- ENS-008 E11 + NB-102 EEGConformer member: T200 +0.0003, no gain.
+- E11 remains the best result; nothing beats it on T200 by > 0.002. The last
+  upload slot is held for the user's decision.
