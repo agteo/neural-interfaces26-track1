@@ -1,5 +1,37 @@
 # Neural Interfaces 2026 — Track 1
 
+## About this repository
+
+My entry for Track 1 (EEG-to-image) of the
+[Neural Interfaces 2026 challenge](https://neural-interfaces26.github.io/), part of the Brain and
+Body Workshop at NeurIPS 2026. From a short window of 32-channel EEG, recorded while
+someone looks at a photo, the model has to pick that photo out of a large gallery. It was
+trained on [Alljoined-1.6M](https://nemar.org/dataset/nm000134), with THINGS-EEG2 for pretraining.
+
+**Result:** sealed Top-5 (subject-aggregated) of 0.000618, about 5.5× chance, from an
+11-model EEGNet ensemble. The leader scored about 1.8× that, and I finished outside the
+top 100.
+
+**Start here:**
+
+- [`docs/38-track1-final-summary.md`](docs/38-track1-final-summary.md): what worked, what
+  didn't, and lessons on evaluation.
+- [`docs/37-held-out-image-audit-and-next-directions.md`](docs/37-held-out-image-audit-and-next-directions.md):
+  why scores on images the model had already seen overstated progress.
+- [`experiments/ledger.csv`](experiments/ledger.csv): one row per run, with a record for each in
+  `experiments/configs/`.
+
+**How this was done:** on one home PC with an Nvidia RTX 4060 Ti (16 GB), alongside a
+Mac for analysis. I used Claude and ChatGPT agents as research assistants: they helped
+write the experiment and training scripts and keep these notes. Where the notes mention
+a "review" or "review pass", that was an AI model checking the evidence and suggesting
+next steps. "I" in the notes is me; "we" is me working with those assistants.
+
+No datasets, checkpoints or submission files are included. The datasets keep their own
+licences (Alljoined-1.6M is CC BY-NC-ND 4.0), so download them from the original sources.
+
+## Workspace
+
 Cross-platform workspace for the EEG-to-image track of the Neural Interfaces
 2026 challenge. Development, analysis, and submission packaging happen on the
 local computer; NeuralBench cache preparation and model training happen on the
@@ -9,8 +41,6 @@ For portable run status, metrics, interpretation, and links to each detailed
 report, start with [`docs/00-experiment-results-index.md`](docs/00-experiment-results-index.md).
 For the minimum PyTorch knowledge needed to run and debug this project, see
 [`docs/10-pytorch-for-track1.md`](docs/10-pytorch-for-track1.md).
-
-Recommended GitHub repository name: **`neural-interfaces26-track1`**.
 
 ## Repository boundaries
 

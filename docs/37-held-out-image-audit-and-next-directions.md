@@ -1,6 +1,6 @@
 # 37 — Held-out-image audit and next research directions
 
-Written 2026-11-13 as a handover. Read this first, then
+Written 2026-11-13 as a summary. Read this first, then
 `experiments/configs/NB-097.md` for the runs, rules and commands.
 
 ## Summary
@@ -111,7 +111,7 @@ the closest proxy. That is an inference, not a fact.
 3. **Upload.** The NB-085 average (NB-079 recipe, 17 participants) is the
    package to upload. Gifford pretraining is worth about +18% Top-100 on
    held-out images over the uploaded NB-083 family. There is no case for a
-   final model of NB-092/NB-094. The user decides when to upload.
+   final model of NB-092/NB-094. I decide when to upload.
 4. **"Signal-limited" (NB-090) needs a caveat.** That reading came from the
    old metric with the same encoder. It showed this network gains little from
    a participant's own data; it did not show the EEG holds no more

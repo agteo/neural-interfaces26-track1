@@ -9,7 +9,7 @@ from run_nb019 import main
 
 
 NB032_CHECKPOINT = Path(
-    r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-032\20261027T154109458398Z\runs\nb-032-a4f02545dc14289036b5\selected.ckpt"
+    r"C:\BCI\neural-interfaces26-track1\results\NB-032\20261027T154109458398Z\runs\nb-032-a4f02545dc14289036b5\selected.ckpt"
 )
 
 

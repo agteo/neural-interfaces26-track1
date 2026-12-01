@@ -4,7 +4,7 @@ Identical to NB-106 except ``--optimizer-lr 3e-4 --scheduler-max-lr 3e-4``
 (as NB-093 did for NB-079).  Both components were positive when judged on
 a gallery of the 200 held-out test images only ("T200", closer to the sealed
 gallery, which holds no training images): NB-106 +0.0039 [+0.0012, +0.0067],
-NB-093 +0.0022 [-0.0002, +0.0044] vs the NB-079 average (Fable pass 4).
+NB-093 +0.0022 [-0.0002, +0.0044] vs the NB-079 average (review pass 4).
 
 Rule vs the NB-079 epoch 30-89 average: clears at ``test_held_4rep`` invNR
 >= +0.003 with the 95% interval above zero, or T200 invNR >= +0.004 with the

@@ -16,7 +16,7 @@ from run_nb017 import main
 
 
 NB026_MANIFEST = Path(
-    r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-026\20261027T105603524151Z\split-manifest.json"
+    r"C:\BCI\neural-interfaces26-track1\results\NB-026\20261027T105603524151Z\split-manifest.json"
 )
 
 

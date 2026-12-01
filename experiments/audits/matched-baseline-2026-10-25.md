@@ -190,7 +190,7 @@ the logging and exposure accounting above.
 Retain the recorded scores, checkpoint identities and historical decisions.
 Qualify the promoted series as a fixed-split, low-exposure comparison reference.
 Correct the chance reference in NB-002 and NB-005 and link this audit from all
-three records and ledger entries. Following the user's acceptance of the
+three records and ledger entries. Following my acceptance of the
 recommended seed-33 rerun, `direction.md` and `plan.md` now identify NB-006 as
 the instrumented control and use the corrected chance reference. NB-006 is
 prepared for manual user launch; no training was launched during preparation.

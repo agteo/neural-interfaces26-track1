@@ -478,7 +478,7 @@ given little or nothing beyond NB-082. Training on Xu2025 and Gifford
 together is the main untested idea; it has no run or decision rule yet.
 Update (2026-11-10): NB-085 reached 85 hits and inverse normalized rank
 0.713 (NB-079: 98 and 0.717), within noise, so it passes its upload rule.
-The user chose to keep improving before uploading. The 200-image validation
+I chose to keep improving before uploading. The 200-image validation
 proxy is flat within ±0.003 from epoch 25 to 89 in both NB-079 and NB-085,
 so the selected epoch is effectively random on the plateau.
 Update (2026-11-10): NB-086 averaged the weights of epochs 30-89. NB-079's
@@ -551,7 +551,7 @@ Update (2026-11-13, NB-094 and ENS-001):
   invNR −0.0000); about 20% faster, so it is the base for later runs.
 - **Prediction ensembles (ENS-001):** up to +0.0023 invNR but no Top-k gain;
   not adopted. Ensembling smooths overall rank, not the top of the ranking.
-- **No rush to the final model** (the user's call). **Next:** NB-096,
+- **No rush to the final model** (my call). **Next:** NB-096,
   repetition-averaging probability 0.8 on NB-094's recipe, judged against
   LG-094. If it fails, the input window and sampling rate (250 Hz, 0–1 s)
   is the remaining larger lever.
@@ -563,7 +563,7 @@ Update (2026-11-13, NB-096):
   trials; p stays 0.5.
 - **Position:** best recipe is NB-092 / NB-094 (equivalent). Learning rate,
   batch size, averaging probability and ensembles are settled; recipe-level
-  tuning is exhausted. The user will try a different approach next; the
+  tuning is exhausted. I will try a different approach next; the
   final model is not being rushed.
 
 Update (2026-11-13, HO-001 held-out-image audit):
@@ -660,7 +660,7 @@ Update (2026-11-16, ENS-002 ensembles on held-out images):
   Top-5 is 2 lower. Averaging many models smooths ranks without lifting
   Top-5, and an 11-member upload is impractical. Not pursued.
 
-Open decision (2026-11-16, for the user on 2026-11-17):
+Open decision (2026-11-16, to settle on 2026-11-17):
 
 - Base recipe stays NB-079 (Gifford pretraining), judged as its epoch 30–89
   average. Held upload candidate: NB-085 average (17-participant NB-079
@@ -685,7 +685,7 @@ Update (2026-11-19, screens after ENS-002):
   aux, NB-111 concept-blended targets, PP-001/PP-002 post-processing (full
   gallery and T200 can move in opposite directions), ENS-003/ENS-006 ensembles.
 - E11 (11-model per-window ensemble) is best: vs NB-079 avg full +0.0033,
-  T200 +0.0055. The user uploaded it on 2026-11-19: sealed Top-5 subject-agg
+  T200 +0.0055. I uploaded it on 2026-11-19: sealed Top-5 subject-agg
   0.000618 (1.35× NB-083). One upload slot left.
 
 Update (2026-11-21, literature pass and last checks):
@@ -699,9 +699,9 @@ Update (2026-11-21, literature pass and last checks):
   identity in every fold (it memorizes training images); output = E11.
 - ENS-008 E11 + NB-102 EEGConformer member: T200 +0.0003, no gain.
 - E11 remains the best result; nothing beats it on T200 by > 0.002. The last
-  upload slot is held for the user's decision.
+  upload slot is held for my decision.
 
-Update (2026-11-21, final day: Fable pass 6 review and last options):
+Update (2026-11-21, final day: review pass 6 and last options):
 
 - **Deadline is 23:59 UTC today.** `competition_image.yaml:72` ends the
   sealed phase at `2026-11-21 23:59:59`, which Codabench reads as UTC, not

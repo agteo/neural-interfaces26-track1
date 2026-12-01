@@ -117,7 +117,7 @@ def main() -> None:
     parser.add_argument(
         "--dataset-root",
         type=Path,
-        default=Path(r"C:\Users\alext\Documents\BCI\data\Gifford2022Large"),
+        default=Path(r"C:\BCI\data\Gifford2022Large"),
     )
     parser.add_argument("--subject", type=int, choices=range(1, 11))
     args = parser.parse_args()

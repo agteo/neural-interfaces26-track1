@@ -9,11 +9,11 @@ from run_nb015 import main
 
 
 NB004_SOURCE_CONFIG = Path(
-    r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\neuralbench.main.Experiment.run,1"
+    r"C:\BCI\neural-interfaces26-track1\results\neuralbench.main.Experiment.run,1"
     r"\seed=33,task_name=image,max_neuro_hours_per_epoch=1,brain_model_output_size=1536,brain_model_config.name=EEGNet,delete_checkpoin...804-7b35b3e4\config.yaml"
 )
 NB057_TEACHER = Path(
-    r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-057\20261029T090135155264Z"
+    r"C:\BCI\neural-interfaces26-track1\results\NB-057\20261029T090135155264Z"
     r"\runs\nb-057-9cb7dafd6a6c56f46de2\best.ckpt"
 )
 

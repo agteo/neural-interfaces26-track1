@@ -89,7 +89,7 @@ def main() -> None:
     download.Figshare._download = _streaming_figshare_download
     study = ns.Study(
         name="Gifford2022Large",
-        path=Path(r"C:\Users\alext\Documents\BCI\data\Gifford2022Large"),
+        path=Path(r"C:\BCI\data\Gifford2022Large"),
     )
     study.download()
 

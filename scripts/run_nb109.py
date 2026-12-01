@@ -6,7 +6,7 @@ ClipLoss, max learning rate 1e-4, normalization then 24/120 mask, 90 epochs,
 batch 64) plus ``--regression-weight 1.0``: mean(1 - cos(pred,
 normalize(target) - mean training target)).  At initialization the term is
 about 1 against a ClipLoss of about 4.2, so it is about a quarter of the loss
-(Fable pass 4, third route; low prior).
+(review pass 4, third route; low prior).
 
 Rule vs the NB-079 epoch 30-89 average (LG-091A): clears at
 ``test_held_4rep`` invNR >= +0.003 with the 95% interval above zero, or

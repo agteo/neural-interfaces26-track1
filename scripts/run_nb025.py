@@ -8,7 +8,7 @@ from pathlib import Path
 from run_nb019 import main
 
 
-NB024_ROOT = Path(r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-024\20261027T101901071087Z")
+NB024_ROOT = Path(r"C:\BCI\neural-interfaces26-track1\results\NB-024\20261027T101901071087Z")
 NB024_CHECKPOINT = NB024_ROOT / "runs" / "nb-024-4f0c4262e2cda4d80ece" / "best.ckpt"
 
 

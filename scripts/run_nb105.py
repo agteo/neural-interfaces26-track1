@@ -5,7 +5,7 @@ Identical to NB-084 (fifth strict cell, 16 training participants, model seed
 mask, 90 epochs x 10 window-hours, batch 64, patience 90) except the network
 width.  Width beyond F1=64 was set aside on the old pooled metric and never
 judged on held-out images; re-judged there, the last doubling was the
-second-largest gain on record (Fable advisory pass 3, 2026-11-17).
+second-largest gain on record (advisory review pass 3, 2026-11-17).
 
 Paired baseline: NB-084 selected (LG-091B) on ``test_held_4rep`` with
 ``scripts/lg_heldout.py``, judging the NB-105 epoch 30-89 average.  Clears at

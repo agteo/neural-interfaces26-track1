@@ -9,7 +9,7 @@ pretrained network still loads strictly.
 
 Why: every regularizer tested hurt held-out images (NB-100 dropout 0.5: invNR
 -0.0035 [-0.0054, -0.0016]) while capacity and data helped, which points to
-under-fitting; the opposite direction was never run (Fable advisory pass 3,
+under-fitting; the opposite direction was never run (advisory review pass 3,
 2026-11-17).  Paired baseline: the NB-079 epoch 30-89 average (LG-091A) on
 ``test_held_4rep`` with ``scripts/lg_heldout.py``.  Clears at invNR >= +0.003
 with the 95% interval above zero; reject at <= 0; in between, ensemble member

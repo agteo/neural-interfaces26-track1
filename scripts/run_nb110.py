@@ -4,7 +4,7 @@ Identical to NB-079 (cell 5, split seed 37, 16 training participants,
 F1=64/D=4/F2=256 from NB-079P ``final-training.ckpt``, stock ClipLoss, max
 learning rate 1e-4, normalization then 24/120 mask, 90 epochs, batch 64)
 except ``--model-seed 35 --data-seed 36``.  Every ensemble member so far
-shares seeds 34/33, so seed diversity is untested (Fable pass 3 caveat).
+shares seeds 34/33, so seed diversity is untested (review pass 3 caveat).
 
 Rule (fixed before training): E11 + NB-110 average vs E11 on
 ``test_held_4rep_T200`` invNR >= +0.002 with the 95% interval above zero

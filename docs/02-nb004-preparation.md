@@ -28,7 +28,7 @@ features used as training targets. Only then can NB-004 training begin.
 The project root is:
 
 ```text
-C:\Users\alext\Documents\BCI\neural-interfaces26-track1
+C:\BCI\neural-interfaces26-track1
 ```
 
 Its environment is the `.venv` directory inside that repository. We corrected
@@ -145,13 +145,13 @@ those handles are released before the next archive is extracted.
 The job runs independently of Codex. Its live output is stored outside Git at:
 
 ```text
-C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-004\prepare-eeg.stdout.log
+C:\BCI\neural-interfaces26-track1\results\NB-004\prepare-eeg.stdout.log
 ```
 
 It can be watched with:
 
 ```powershell
-Get-Content C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-004\prepare-eeg.stdout.log -Wait
+Get-Content C:\BCI\neural-interfaces26-track1\results\NB-004\prepare-eeg.stdout.log -Wait
 ```
 
 Pressing `Ctrl+C` while watching this file stops only the log viewer, not the

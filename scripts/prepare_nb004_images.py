@@ -102,7 +102,7 @@ def validate_metadata(download_dir: Path) -> None:
 
 def main() -> None:
     download_dir = Path(
-        r"C:\Users\alext\Documents\BCI\data\Gifford2022Large\download"
+        r"C:\BCI\data\Gifford2022Large\download"
     )
     download_dir.mkdir(parents=True, exist_ok=True)
     download_bundle(download_dir)

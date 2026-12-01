@@ -220,7 +220,7 @@ Use these repository files at different levels of detail:
   strict-branch distillation decision and why decoder RL is not the current
   training strategy; and
 - `docs/37-held-out-image-audit-and-next-directions.md`: the 2026-11-13
-  handover: held-out-image audit, decision metric and next directions; and
+  summary: held-out-image audit, decision metric and next directions; and
 - `experiments/direction.md`: current strategy and next experiment; and
 - `experiments/plan.md`: ordered execution plan.
 

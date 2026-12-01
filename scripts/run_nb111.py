@@ -1,4 +1,4 @@
-"""NB-111: NB-079 recipe with concept-blended training targets (Fable pass 5, direction 2).
+"""NB-111: NB-079 recipe with concept-blended training targets (review pass 5, direction 2).
 
 Identical to NB-079 (cell 5, 16 participants, seeds 34/33/37, F1=64/D=4/F2=256
 from NB-079P, stock ClipLoss, max lr 1e-4, normalization then 24/120 mask, 90
@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-CONCEPT_METADATA = Path(r"C:\Users\alext\Documents\BCI\data\Gifford2022Large\download\image_metadata.npy")
+CONCEPT_METADATA = Path(r"C:\BCI\data\Gifford2022Large\download\image_metadata.npy")
 ALPHA = "0.5"
 
 if __name__ == "__main__":

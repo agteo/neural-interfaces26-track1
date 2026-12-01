@@ -38,7 +38,7 @@ with a sample standard deviation of 0.2036 percentage points.
 - Checkpoint SHA-256:
   `CD59389C5EA3E41BA41924A2F7F7F6EE184B50482583DA34CA0DE9717CEAFAFA`
 - External resolved configuration:
-  `C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-003\20261024T093241Z\resolved-config.yaml`
+  `C:\BCI\neural-interfaces26-track1\results\NB-003\20261024T093241Z\resolved-config.yaml`
 
 The checkpoint, resolved configuration, raw job, dataset, and caches remain
 outside Git. This summary and the experiment record preserve the portable

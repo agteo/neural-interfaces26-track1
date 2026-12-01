@@ -78,7 +78,7 @@ NB-004 has already passed a local replay through the official Track 01
 objective. Its upload package is:
 
 ```text
-C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-004\NB-004-seed33.zip
+C:\BCI\neural-interfaces26-track1\results\NB-004\NB-004-seed33.zip
 ```
 
 Its SHA-256 checksum is:
@@ -117,4 +117,4 @@ caused by a platform incident are handled by the organizers.
 Nothing related to NB-004 needs to remain running overnight. The trained
 checkpoint and tested ZIP are stored on disk. Closing PowerShell will clear the
 temporary `ALLJOINED_ACCEPT_LICENCE` environment variable, which is expected;
-set it again in the next session before downloading Alljoined-1.6M.
+set it again in a new PowerShell window before downloading Alljoined-1.6M.

@@ -9,10 +9,10 @@ from run_nb017 import main
 
 
 NB018_MANIFEST = Path(
-    r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-018\20261027T080236657268Z\split-manifest.json"
+    r"C:\BCI\neural-interfaces26-track1\results\NB-018\20261027T080236657268Z\split-manifest.json"
 )
 NB053_TEACHER = Path(
-    r"C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-053\20261029T053539967593Z\runs\nb-053-c960494baabb05135279\selected.ckpt"
+    r"C:\BCI\neural-interfaces26-track1\results\NB-053\20261029T053539967593Z\runs\nb-053-c960494baabb05135279\selected.ckpt"
 )
 
 

@@ -8,12 +8,12 @@ first reproducible baseline is launched, and how its result should be read.
 The repository root is:
 
 ```text
-C:\Users\alext\Documents\BCI\neural-interfaces26-track1
+C:\BCI\neural-interfaces26-track1
 ```
 
 The environment that belongs to this repository is `.venv` inside that root.
 It must not be confused with the old parent-level environment at
-`C:\Users\alext\Documents\BCI\.venv`, which used Python 3.13.
+`C:\BCI\.venv`, which used Python 3.13.
 
 The required stack is:
 
@@ -26,7 +26,7 @@ The required stack is:
 Activate and verify it with:
 
 ```powershell
-cd C:\Users\alext\Documents\BCI\neural-interfaces26-track1
+cd C:\BCI\neural-interfaces26-track1
 & .\.venv\Scripts\Activate.ps1
 python scripts\check_environment.py --require-cuda
 ```
@@ -172,13 +172,13 @@ python scripts\run_nb001.py --retry
 For the current managed run, console output is copied to:
 
 ```text
-C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-001\training.log
+C:\BCI\neural-interfaces26-track1\results\NB-001\training.log
 ```
 
 Watch it without affecting training:
 
 ```powershell
-Get-Content C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-001\training.log -Wait
+Get-Content C:\BCI\neural-interfaces26-track1\results\NB-001\training.log -Wait
 ```
 
 Pressing `Ctrl+C` in the log-watching terminal stops only the live tail.
@@ -186,11 +186,11 @@ Pressing `Ctrl+C` in the log-watching terminal stops only the live tail.
 Resolved configurations are stored under timestamped directories such as:
 
 ```text
-C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-001\<UTC timestamp>\resolved-config.yaml
+C:\BCI\neural-interfaces26-track1\results\NB-001\<UTC timestamp>\resolved-config.yaml
 ```
 
 NeuralBench stores the checkpoint and cached result under its UID directory in
-`C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results`. After the run, record the exact
+`C:\BCI\neural-interfaces26-track1\results`. After the run, record the exact
 checkpoint path and checksum, training duration, primary and secondary metrics,
 and final decision in `experiments/configs/NB-001.md` and
 `experiments/ledger.csv`.

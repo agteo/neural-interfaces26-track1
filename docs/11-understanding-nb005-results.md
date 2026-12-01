@@ -108,7 +108,7 @@ The retained checkpoint came from epoch 39. Its SHA-256 is:
 The external resolved configuration is at:
 
 ```text
-C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-005\20261024T122736Z\resolved-config.yaml
+C:\BCI\neural-interfaces26-track1\results\NB-005\20261024T122736Z\resolved-config.yaml
 ```
 
 The checkpoint is in the external NeuralBench UID directory ending in:

@@ -110,7 +110,7 @@ FF747ADB046670C12F03D48BE36FDE9FCAC0E4E1D1F30939E089C667BD8936A1
 On the training computer, the resolved configuration is at:
 
 ```text
-C:\Users\alext\Documents\BCI\neural-interfaces26-track1\results\NB-001\20261023T100857Z\resolved-config.yaml
+C:\BCI\neural-interfaces26-track1\results\NB-001\20261023T100857Z\resolved-config.yaml
 ```
 
 The checkpoint is in the external NeuralBench UID directory ending in:
