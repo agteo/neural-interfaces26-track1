@@ -9,7 +9,7 @@ This is the end-of-track record. Per-run details are in
 - **Counted sealed score: 0.000618** Top-5 subject-aggregated (Top-1
   0.000141), from E11, an 11-model EEGNet per-window ensemble.
 - Ranking is best of the last five sealed uploads; all five slots were used.
-- **Leader: about 0.001123** (about 1.8× ours). Our rank was outside
+- **Leader: 0.001433** on the final board (about 2.3× ours). Our rank was outside
   the top 100.
 
 | Upload | Date | What | Sealed Top-5 (subject-agg) |

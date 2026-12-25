@@ -11,7 +11,7 @@ someone looks at a photo, the model has to pick that photo out of a large galler
 trained on [Alljoined-1.6M](https://nemar.org/dataset/nm000134), with THINGS-EEG2 for pretraining.
 
 **Result:** sealed Top-5 (subject-aggregated) of 0.000618, about 5.5× chance, from an
-11-model EEGNet ensemble. The leader scored about 1.8× that, and I finished outside the
+11-model EEGNet ensemble. The leader scored about 2.3× that, and I finished outside the
 top 100.
 
 **Start here:**
